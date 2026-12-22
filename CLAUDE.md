@@ -43,7 +43,9 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 | world | areas, `PLACES`, `REGIONS`, collision, paths (`World.route`) |
 | view | the camera: `View.shoot`, `X(x,y)`, `Y(y,height)`, `s(y)` scale, `ground()` screen to world, `plane()` flat picture at any height |
 | map, stage | map screen; village backdrop for mini-games |
-| cocoa, sled, prism, mail, trim, wardrobe | mini-games: cocoa stall, sled run, mirror puzzle, night mail, tree decorating, clothes stall |
+| cocoa, sled, prism, mail, trim, wardrobe | mini-games: cocoa stall, sled run (`Sled.start(true)` is the opening), mirror puzzle, night mail, tree decorating, clothes stall |
+| drop, advent | Gift Drop; `Advent`, the calendar of 12 doors (`Game.visit(id, begin)` plays one thing without the story) |
+| skins, manor, lantern, creak, dread | "He Sees You": painted textures, the 3D house and Santa, the WebGL2 renderer, sound placed in space, the rules |
 | game | walking, villagers, `QUESTS`, HUD, saving |
 | title | start screen, menus, layout, main loop |
 
@@ -52,6 +54,7 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 - New mini-game: an object with `start draw(time) update(dt) key(e) controls()`, added to `SHOWS` in game.js and index.html, opened from `things()`, paid through a `finish...` function.
 - New place: add to `PLACES`. New area: `REGIONS` + the area table in world.js.
 - 3D scenes: position with `View`, model with `Solid`, cache the sprites, sort by `y`, then paint.
+- Finer art: `Solid.paint` pictures and any `settle(canvas)` are drawn at twice the detail by themselves (`sharpen` in art.js). Only settle a picture nobody paints on again. `View.live` and `View.stand` repaint 12 and 24 times a second, so count time with `now`, never per paint.
 - Light: areas push `{x,y,up,r,level(levels),hue}` to `lights`; game.js cuts them out of the night and warms the ground. A prop's `use` can have `light glows flames bulbs`.
 - An area with `indoors: true` gets walls instead of forest, no snow, and the church camera.
-- localStorage: `snowbell-save`, `-settings`, `-surprises`, `-songs`, `-hymns`.
+- localStorage: `snowbell-save`, `-settings`, `-surprises`, `-songs`, `-hymns`, `-dread`, `-calendar`.

@@ -50,3 +50,17 @@ window.T = {
 if (!sessionStorage.getItem('kept-save')) sessionStorage.setItem('kept-save', JSON.stringify({ ...localStorage }));
 window.requestAnimationFrame = () => 0;
 addEventListener('error', e => T.errs.push(`${e.message} ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+// Plays "He Sees You" by itself: walks the gold trail, shuts its eyes when he comes. skill 0-1 is how often it remembers to.
+T.dread = (skill = 1, limit = 240) => {
+  Dread.start(); T.adv(.2); const log = [], see = w => { const s = Dread.state; log.push([w, +s.time.toFixed(1), s.got, s.lives]); }; let was = '', shut = false, brave = Math.random() < skill;
+  const hold = on => { if (on !== shut) { T.key('Space', on ? 'keydown' : 'keyup'); shut = on; } };
+  T.key('Space'); T.key('Space', 'keyup');
+  for (let i = 0; i < limit * 15 && screen === 'dread'; i++) {
+    const s = Dread.state, h = s.him, d = h ? Math.hypot(h.x - s.x, h.z - s.z) : 99, tag = s.mode + (h ? ':' + h.state : '') + s.got; if (tag !== was) { was = tag; see(tag); if (h?.state === 'notice') brave = Math.random() < skill; }
+    if (s.first && s.mode === 'play') { T.key('Space'); T.key('Space', 'keyup'); shut = false; }
+    const danger = h && brave && (['notice', 'hunt', 'sniff'].includes(h.state) && d < 5 || (h.state === 'leave' && d < 2.6)); hold(!!danger);
+    if (!danger && s.mode === 'play') { s.trail = Dread.path(); const p = s.trail[0] || [s.bells[0]?.x ?? 6.35, s.bells[0]?.z ?? 1.6]; s.yaw = Math.atan2(p[0] - s.x, p[1] - s.z); T.key('ArrowUp'); } else T.key('ArrowUp', 'keyup');
+    for (let k = 0; k < 2; k++) { last = 0; frame(33.333); }
+  }
+  hold(false); return { end: screen, title: Dread.result?.title, time: Math.round(Dread.state.time), got: Dread.state.got, lives: Dread.state.lives, log };
+};

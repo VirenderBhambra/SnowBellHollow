@@ -56,11 +56,18 @@ const Sled = (() => {
     run.nextSet = n + 28 + Math.max(4, 22 - run.sets * .4) + Math.floor(Math.random() * 6);
   }
 
-  function start() {
+  function start(intro = false) {                        // intro: the ride that begins a new game. No hearts to lose, and it ends in the air above the village
     held.clear(); drag = null; cache = new Map();
-    run = { strips: [], first: 0, leg: { end: 0 }, queue: [], sets: 0, nextSet: 40, lastSet: -1, d: START, u: 0, vu: 0, lean: 0, h: 0, air: 0, jumped: 0, speed: 60, time: 0, bells: 0, combo: 0, hearts: HEARTS, safe: 0, boost: 0, shield: 0, shake: 0, line: '', lineUntil: 0, done: false, count: 3, zone: ZONES[0], flakes: Array.from({ length: 46 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 1.3, z: Math.random() })) };
+    run = { strips: [], first: 0, leg: { end: 0 }, queue: [], sets: 0, nextSet: 40, lastSet: -1, d: START, u: 0, vu: 0, lean: 0, h: 0, air: 0, jumped: 0, speed: 60, time: 0, bells: 0, combo: 0, hearts: HEARTS, safe: 0, boost: 0, shield: 0, shake: 0, line: '', lineUntil: 0, done: false, count: intro ? 0 : 3, intro, fell: 0, zone: ZONES[0], flakes: Array.from({ length: 46 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 1.3, z: Math.random() })) };
     while (run.strips.length < VIEW + 16) addStrip();
-    Sound.play('chime', 0);
+    if (intro) { run.speed = 170; run.nextSet = 48; speak('Nearly home, cat!'); Sound.play('launch'); } else Sound.play('chime', 0);
+  }
+  const STORM = 9, CLIFF = 15.5;                         // seconds into the intro
+  function story(dt) {
+    const t = run.time, line = [[3, 'Wheee!'], [STORM, 'What is that wind?'], [11.5, 'Why no brakes?!'], [13.8, 'HOLD ON!']][run.said || 0]; if (line && t > line[0]) { run.said = (run.said || 0) + 1; speak(line[1]); if (line[0] === STORM) Sound.play('inhale'); }
+    if (t > STORM && !settings.calm) run.shake = Math.max(run.shake, (t - STORM) * .06);
+    if (!run.fell && t > CLIFF) { run.fell = t; run.air = run.airTime = 2.6; run.top = 78; speak('WAAAAAAH!'); Sound.play('launch'); Sound.play('meow'); }
+    if (run.fell && t > run.fell + 1.9) { run.done = true; held.clear(); Game.crash(run.bells); }
   }
   function speak(s) { run.line = s; run.lineUntil = now + 1.2; }
   const metres = () => Math.floor((run.d - START) / METRE);
@@ -87,6 +94,7 @@ const Sled = (() => {
     run.u += (run.vu - here.bend * run.speed * .09 * (run.air > 0 ? 0 : 1)) * dt;                                                      // bends push you outwards
     run.lean += (steer - run.lean) * (1 - Math.exp(-dt * 10));
     if (Math.abs(run.u) > HALF - 4) { run.u = Math.sign(run.u) * (HALF - 4); run.vu *= -.35; run.speed *= 1 - dt * 1.6; if (run.air <= 0 && !settings.calm) spray(3); }
+    if (run.intro) { story(dt); if (run.done) return; }
     const before = run.d; run.d += run.speed * dt;
     if (run.air > 0) { run.air -= dt; if (run.air <= 0) { run.air = 0; Sound.play('crunch'); spray(12); run.shake = .4; } }
     else if (!settings.calm && Math.abs(run.vu) > 55) spray(1);
@@ -111,7 +119,7 @@ const Sled = (() => {
     if (t.kind === 'snowman' && (run.boost > 0 || run.shield > 0)) { t.gone = true; run.bells += 2; speak('Strike! +2'); Sound.play('boom'); return spray(18); }
     if (run.shield > 0) { t.gone = true; Sound.play('boom'); return spray(18); }
     if (t.kind === 'drift') { run.speed *= .55; t.gone = true; run.combo = 0; Sound.play('crunch'); speak('Pfff!'); return spray(20); }
-    run.hearts--; run.combo = 0; run.safe = 1.6; run.speed = 70; run.boost = 0; run.shake = 1; t.gone = t.kind !== 'log'; Sound.play('boom'); spray(20);
+    if (!run.intro) run.hearts--; run.combo = 0; run.safe = 1.6; run.speed = 70; run.boost = 0; run.shake = 1; t.gone = t.kind !== 'log'; Sound.play('boom'); spray(20);
     if (run.hearts > 0) return speak(['Oof!', 'Meow!!', 'My hat!'][Math.floor(Math.random() * 3)]);
     run.done = true; run.record = Game.finishRun(run.bells, metres()); Sound.play('powerdown'); open('sled', 'again');
     document.getElementById('say').textContent = `You rode ${metres()} metres and found ${run.bells} bells`;
@@ -122,7 +130,7 @@ const Sled = (() => {
   function twinkle() { const s = scaleNow(); for (let i = 0; i < 6; i++) sparks.push({ x: riderX() + (Math.random() - .5) * 26, y: riderY() - (run.h + 18) * s, vx: (Math.random() - .5) * 70, vy: -20 - Math.random() * 40, drag: 2, grav: 60, life: .5, c: '#ffe27d' }); }
 
   /* ---------- controls: steer with the keys, or drag; jump with up, space or a swipe ---------- */
-  function quit() { Sound.play('select'); sparks.length = 0; held.clear(); if (!run.done && run.bells) Game.finishEarly(run.bells); open('village'); }
+  function quit() { Sound.play('select'); sparks.length = 0; held.clear(); if (run.intro) return Game.crash(run.bells); if (!run.done && run.bells) Game.finishEarly(run.bells); open('village'); }
   function key(e) {
     if (e.code === 'Escape') { if (!e.repeat) quit(); return true; }
     if (run.done) return false;
@@ -233,8 +241,14 @@ const Sled = (() => {
     drawSparks();
     for (const p of run.flakes) { const s = 1 / (p.z * 3 + .18), fx = mid + p.x * W * .5 * s, fy = H * (p.y - .35) * s * .8 + H * .3; if (fx > 0 && fx < W && fy > 0 && fy < H) { const long = settings.calm ? 1 : Math.max(1, Math.round(run.speed / 90 * s * .8)); rect(g, fx, fy, p.z < .35 ? 2 : 1, p.z < .35 ? long + 1 : 1, p.z < .5 ? '#ffffff' : '#c3d9ec'); } }
     if (run.boost > 0 && !settings.calm) for (let i = 0; i < 16; i++) { const a = noise(i, Math.floor(now * 20)) * 6.28, r = Math.min(W, H) * .52; limb(g, mid + Math.cos(a) * r, H * .5 + Math.sin(a) * r, mid + Math.cos(a) * r * 1.35, H * .5 + Math.sin(a) * r * 1.35, 1, '#e6f8ff'); }
+    if (run.intro) drawStorm();
     g.restore();
     drawHud();
+  }
+  function drawStorm() {                                 // the gust that will blow the village out, and the white of the fall
+    const t = run.time, k = Math.max(0, Math.min(1, (t - STORM) / 5)), white = run.fell ? Math.max(0, (t - run.fell - 1.1) / .8) : 0;
+    if (k > 0) { g.fillStyle = `rgba(10,12,44,${k * .5})`; g.fillRect(-8, -8, W + 16, H + 16); for (let i = 0; i < 90 * k; i++) { const s = 1 + noise(i, 3), x = settings.calm ? noise(i, 1) * W : W - ((now * 420 * s + noise(i, 1) * W * 3) % (W * 1.4)), y = noise(i, 2) * H + (W - x) * .22; rect(g, x, y, settings.calm ? 2 : 5 + s * 9, 1, i % 3 ? '#c3d9ec' : '#ffffff'); } }
+    if (white > 0) { g.fillStyle = `rgba(240,248,255,${Math.min(1, white)})`; g.fillRect(-8, -8, W + 16, H + 16); }
   }
   function thing(t, b, fog, zone) {
     if (t.kind === 'arch') {
@@ -287,8 +301,8 @@ const Sled = (() => {
     if (!run.done) {
       const s = String(run.bells), m = `${metres()} m`;
       back(5, 5, textWidth(s) + 21, 14); bellIcon(g, 9, 7); text(g, s, 21, 9, '#ffe27d');
-      back(5, 21, textWidth(m) + 10, 13); text(g, m, 10, 24, '#fff3dc');
-      back(5, 36, HEARTS * 9 + 5, 11); for (let i = 0; i < HEARTS; i++) { g.globalAlpha = i < run.hearts ? 1 : .22; heart(g, 9 + i * 9, 39); } g.globalAlpha = 1;
+      if (!run.intro) { back(5, 21, textWidth(m) + 10, 13); text(g, m, 10, 24, '#fff3dc');
+      back(5, 36, HEARTS * 9 + 5, 11); for (let i = 0; i < HEARTS; i++) { g.globalAlpha = i < run.hearts ? 1 : .22; heart(g, 9 + i * 9, 39); } g.globalAlpha = 1; }
       const best = Game.state.sledFar; if (best) { const t = metres() > best ? 'New best!' : `Best ${best} m`; textCentered(g, t, mid, 9, metres() > best ? '#ffe27d' : '#dcebf5'); }
       if (run.time < 5) { const tip = matchMedia('(pointer: coarse)').matches ? 'Drag to steer, tap to jump' : 'Left and right, space to jump'; back((W - textWidth(tip) - 12) >> 1, H - 20, textWidth(tip) + 12, 14); textCentered(g, tip, mid, H - 17, '#fff3dc'); }
     } else {
@@ -301,7 +315,7 @@ const Sled = (() => {
   }
   const box = () => { const w = Math.min(W - 16, 200), h = 80; return { x: (W - w) >> 1, y: (H - h) >> 1, w, h }; };
   function controlsFor() {
-    if (!run.done) return [{ id: 'quit', label: 'Leave', board: true, x: W - 44, y: 8, w: 38, h: 14, click: quit }];
+    if (!run.done) return [{ id: 'quit', label: run.intro ? 'Skip' : 'Leave', board: true, x: W - 44, y: 8, w: 38, h: 14, click: quit }];
     const b = box(), y = b.y + b.h - 22;
     return [{ id: 'home', label: 'To the woods', board: true, x: (W >> 1) - 86, y, w: 82, h: 16, click: quit }, { id: 'again', label: 'Ride again', board: true, x: (W >> 1) + 4, y, w: 82, h: 16, click: () => { Sound.play('select'); start(); open('sled'); } }];
   }

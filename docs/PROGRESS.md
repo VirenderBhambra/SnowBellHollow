@@ -12,7 +12,12 @@
   - Sources, all free to use: Lord's Prayer (1662 prayer book), Luke 2 and John 1 (King James Bible), our own thanksgiving. Tunes: Stille Nacht (1818), Adeste Fideles (1751), Away in a Manger (Murray, 1887), all with our own new words. Voices, organ, bell and echo are made in code: voices sing and murmur vowel shapes, not clear words.
 - **Night light**: every lamp, window, fire, stall, string of lights and train carriage lights the ground around it; glitter on snow and ice, eyes between the trees, lanterns on the trails and in the caves, drips on the cave lake.
 - **Map**: model of the current area and of the whole valley.
+- **Opening**: a runaway sled ride at night, a storm, a crash into the dark village. Wick needs two lines, then you run and the lamps light as you pass. About a minute from New Game to lighting the tree.
+- **Play Now! (advent calendar)**: 12 doors on the start screen, each straight into one game. The starred door of the day pays 10 bells extra. Bells won before there is a save wait in a purse for the next new game.
+- **He Sees You** (horror, first person, WebGL2 without libraries): you are in a dark house, five bells to find, and Santa hunts you by sight. Shut your eyes and he cannot see you, but you see sounds; keep them shut too long and you doze off. Three candles are your lives. Sound comes from where he really is.
+- **Finer art**: people, deer, buildings and ground are drawn at twice the detail. On slow computers the game lowers its own resolution instead of stuttering.
 - **Mini-games**
+  - Gift Drop: one button drops presents from the sleigh into chimneys; skip the red crosses, later some houses walk.
   - Cocoa stall: make orders, earn bells; nobody is turned away.
   - Sled: endless downhill ride seen from behind; steer, jump, dodge, collect.
   - Mirror puzzle: turn mirrors until light reaches every crystal; 4 sizes, always solvable, hints. On a 3D stone table.
@@ -23,18 +28,19 @@
 - **Navigation**: gold guide lights, arrow with distance, clickable goal text, map travel, trail signs, place-name titles.
 
 ## Story steps (`quest` in the save)
-0 meet Wick, 1 light six lamps, 2 decorate tree, 3 cocoa shift, 4 buy shovel (10 bells), 5 dig north trail (woods open), 6 find Rowan, 7 follow tracks, 8 tell Rowan, 9 sled run, 10 snowball fight, 11 roll snowball through east drift, 12 find Opal (caves open), 13 wake three crystals, 14 find Nutmeg, 15 tell Opal, 16 ask Pip about the whistle, 17 whistle tune at the south drift (station opens), 18 find Marlow, 19 sort 8 mail wagons, 20 open the jingling wagon (Juniper), 21 tell Marlow, 22 free roam (must stay last).
+0 meet Wick, 1 light six lamps, 2 decorate tree, 3 cocoa shift (Clove then gives you the shovel), 4 buy shovel (only in older saves), 5 dig north trail (woods open), 6 find Rowan, 7 follow tracks, 8 tell Rowan, 9 sled run, 10 snowball fight, 11 roll snowball through east drift, 12 find Opal (caves open), 13 wake three crystals, 14 find Nutmeg, 15 tell Opal, 16 ask Pip about the whistle, 17 whistle tune at the south drift (station opens), 18 find Marlow, 19 sort 8 mail wagons, 20 open the jingling wagon (Juniper), 21 tell Marlow, 22 free roam (must stay last).
 
 ## History (newest first)
-1. Snowbell Church with its service; village extended east; new night lighting and small details in every area.
-2. Snowbell Station, whistle tune, night mail.
-3. Mirror puzzle in 3D, solid crystals everywhere, minimap and hovering trail names removed, two-second place names added.
-4. 3D characters, clothes stall.
-5. 3D reindeer, glowing tracks, tree decorating game, better navigation.
-6. 3D cocoa stall, map and start screen; start-screen parallax removed.
-7. 3D village, woods and caves; sled rebuilt as a behind-the-sled ride.
-8. Finer pixels, exact clicks, fuller areas, shorter dialogue.
-9. Crystal Caves, Frostpine Woods, map, first village, start screen.
+1. Horror house, advent calendar, Gift Drop, new opening, faster walking, finer art, faster drawing.
+2. Snowbell Church with its service; village extended east; new night lighting and small details in every area.
+3. Snowbell Station, whistle tune, night mail.
+4. Mirror puzzle in 3D, solid crystals everywhere, minimap and hovering trail names removed, two-second place names added.
+5. 3D characters, clothes stall.
+6. 3D reindeer, glowing tracks, tree decorating game, better navigation.
+7. 3D cocoa stall, map and start screen; start-screen parallax removed.
+8. 3D village, woods and caves; sled rebuilt as a behind-the-sled ride.
+9. Finer pixels, exact clicks, fuller areas, shorter dialogue.
+10. Crystal Caves, Frostpine Woods, map, first village, start screen.
 
 ## Not built yet
 - Silver Lake: on the map as a closed region.
@@ -43,8 +49,10 @@
 - Multiplayer.
 
 ## Known limits
+- Smoothness was measured as time per frame, not on real slow phones or laptops.
+- He Sees You needs WebGL2; without it the player gets a friendly message.
 - Not tested on a real phone, only at phone screen sizes.
 - Mirror puzzle on a narrow phone: mirrors are about 30 px wide to tap, smaller than the usual 44 px.
 
 ## Last full check
-2026-12-22: random clicking in all five areas gives no errors; every place, person, lamp, crystal and exit can be walked to; a save from before the church and a damaged one both load; the east snowball step still finishes. Church, churchyard and village seen at 1600x900, 390x844 and 844x390, church also in calm mode. Sound checked by measuring levels, not by ear. Not repeated: mirror puzzles, station story steps.
+2026-12-22: random clicking in all five areas gives no errors; all 12 calendar doors open and return; a new game from the sled crash to the lit lamps; quest steps 0-22 all load, including the retired shovel step; a mirror puzzle solved at each of the four sizes; He Sees You won by the test bot, touch controls and the no-WebGL2 message. New screens seen at 1600x900, 390x844 and 844x390, horror and Gift Drop also in calm mode. Not checked: real phones, sound by ear, opening from file://, the whole story played through.

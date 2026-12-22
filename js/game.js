@@ -1,7 +1,7 @@
 'use strict';
 // Playing in the village: you, your cat, the villagers, the first story and the saved game.
 const Game = (() => {
-  const SAVE_KEY = 'snowbell-save', WALK = 62, RUN = 106, REACH = 20, LAMP_COUNT = World.LAMPS.length;
+  const SAVE_KEY = 'snowbell-save', WALK = 84, RUN = 128, DASH = 185, CREEP = 106, REACH = 20, LAMP_COUNT = World.LAMPS.length;
   const FRESH = { area: 'hollow', x: World.HOME[0], y: World.HOME[1], bells: 0, quest: 0, lamps: Array(LAMP_COUNT).fill(false), seen: ['home'], best: 0, sledFar: 0, mailBest: 0, gems: World.GEMS.map(() => false), closet: [], wear: Wardrobe.START, trim: null, candles: 3 };
 
   /* ---------- the story so far ---------- */
@@ -105,7 +105,7 @@ const Game = (() => {
     } catch { return null; }                             // no save, or not one of ours
   }
   function save() {
-    if (!state || Night.on) return;                      // a snowman night never touches your village
+    if (!state || Night.on || visiting || arriving) return;   // a snowman night or a calendar door never touches your village
     state.x = Math.round(me.x); state.y = Math.round(me.y);
     saved = structuredClone(state); savedAt = now; store();
   }
@@ -122,12 +122,43 @@ const Game = (() => {
     lampLevels = [...state.lamps.map(Number), +treeLitNow()]; gemLevels = state.gems.map(Number); news = '';
     toast = null; cheerUntil = digs = 0;
     arrive(state.area, [state.x, state.y]);
-    if (from) open('village');
-    else tell('Snowbell Hollow', ['Christmas Eve. WHOOSH! Every light in the village just blew out.']);
-    save();
+    arriving = null;
+    if (from) { open('village'); return save(); }
+    state.bells += Advent.spend(); titles = []; arriving = { at: null }; arrive('hollow', [410, 338]); titles = []; pet.x = me.x - 14; lampLevels.fill(1);                       // a new game starts on a runaway sled; the village is still lit when you fall into it
+    Sled.start(true); open('sled');
+  }
+  let arriving = null;                                   // the crash landing: at = when you hit the snow
+  function crash(bells) {
+    state.bells += bells; sparks.length = 0; arriving.at = now; arriving.dark = false; me.view = 'down'; perform('crouch', 1.1); open('village');
+    for (let i = 0; i < 3; i++) splat(me.x + (i - 1) * 8, me.y, 24); Sound.play('boom'); chat('Oof. Meow.', me);
+  }
+  function updateArrival() {
+    const t = now - arriving.at;
+    if (!arriving.dark) lampLevels.fill(1);
+    if (!arriving.dark && t > 1.5) { arriving.dark = true; Sound.play('launch'); chat('WHOOOSH!', [me.x, me.y - 40]); }
+    if (t < 3) return;
+    arriving = null; tell('Wick', ['One gust, and every light went OUT! My sandwich, too.', `Take my flame. RUN past the ${LAMP_COUNT} lamps to light them!`], () => { me.pose = null; advance(1); Sound.play('light'); });
   }
   /* ---------- the snowman night: played on a copy of your village (night.js has the rules) ---------- */
   let fromTitle = false;
+  /* ---------- a door of the calendar: one game, played at once on a copy of your village (advent.js has the doors) ---------- */
+  let visiting = null;
+  function visit(id, begin) {
+    Surprises.stop(); const base = structuredClone(saved || FRESH), story = { fight: 10, whistle: 17 }[id] ?? QUESTS.length - 1;
+    visiting = { id, had: base.bells, over: 0 };
+    state = { ...base, area: 'hollow', quest: story, lamps: Array(LAMP_COUNT).fill(true), gems: World.GEMS.map(() => true) };
+    me = { flip: false, view: 'down', stride: 0 }; dress(); Trim.wear(state.trim);
+    lampLevels = [...state.lamps.map(Number), 1]; gemLevels = state.gems.map(Number); news = ''; toast = null; cheerUntil = digs = 0;
+    arrive('hollow', id === 'whistle' ? SOUTH : [FORT[0], FORT[1] + 42]); titles = []; fade = 0;
+    if (begin) return begin();
+    open('village'); if (id === 'fight') startFight(); else startEcho();
+  }
+  function bowOut(bells, line) { visiting.over = now + 2.6; state.bells += bells; cheerUntil = now + 2.6; burstAt = now; Sound.play('tree'); say(line); }
+  function comeBack() {                                  // home to the calendar, with the bells, the records and the new clothes
+    const { id, had } = visiting, won = state.bells - had + Advent.played(id); visiting = null;
+    if (saved) { for (const k of ['best', 'sledFar', 'mailBest', 'trim', 'closet', 'wear']) saved[k] = state[k]; saved.bells = Math.max(0, saved.bells + won); store(); } else if (won > 0) Advent.save(won);
+    stop(); sparks.length = 0; fight = echo = plough = null; state = null; Advent.arrive(won); open('calendar', id);
+  }
   function midnight(n = 1) {
     if (!Night.on) { fromTitle = !state; save(); }
     Surprises.stop(); Night.on = true;
@@ -139,8 +170,8 @@ const Game = (() => {
     Night.start(n, { me, folk, cat: pet, lamps: state.lamps, chat, say, splat, perform, stop, bank, over: () => open('nightover') });
     open('village');
   }
-  function bank(bells) { if (!saved) return false; saved.bells += bells; store(); return true; }
-  function goHome() { Night.stop(); sparks.length = 0; if (fromTitle) { state = null; open('title', 'night'); } else begin(saved); }
+  function bank(bells) { if (!saved) { Advent.save(bells); return false; } saved.bells += bells; store(); return true; }
+  function goHome() { Night.stop(); sparks.length = 0; if (fromTitle) { state = null; Advent.played('night'); Advent.arrive(); open('calendar', 'night'); } else begin(saved); }
   function arrive(area, spot) {                         // step into an area; everything that lives there wakes up
     World.enter(area); state.area = area; titles = []; arriveAt(areaName(area)); sparks.length = 0; prints = []; fade = 1; guide = null; for (const p of World.PRINTS) p.lit = 0;
     if (area === 'hollow') for (const r of REGIONS) World.drifts[r.id]?.set(isOpen(r));
@@ -163,7 +194,7 @@ const Game = (() => {
     open('village'); save();
     if (onward) follow();
   }
-  function leave() { if (Night.on) return goHome(); save(); Service.enter(false); state = null; sparks.length = 0; open('title', 'continue'); }
+  function leave() { if (Night.on) return goHome(); if (visiting) return comeBack(); save(); Service.enter(false); state = null; sparks.length = 0; open('title', 'continue'); }
   function stop() { keys.clear(); following = false; route = []; goal = wish = held = null; if (me) me.vx = me.vy = me.speed = 0; }
 
   /* ---------- talking ---------- */
@@ -230,7 +261,7 @@ const Game = (() => {
   }
   const splat = (x, y, n = 12) => { for (let i = 0; i < n; i++) sparks.push({ x, y, vx: (Math.random() - .5) * 80, vy: -10 - Math.random() * 50, drag: 1.5, grav: 150, life: .35 + Math.random() * .3, c: i % 2 ? '#ffffff' : '#b4cee6', size: 1 + i % 2 }); };
   function updateFight(dt) {
-    if (far(FORT) > 170) { fight = null; for (const id of ['juno', 'bram']) { const f = folk.find(v => v.id === id); [f.x, f.y] = f.home; } return say('Juno: "Running away? HA!"'); }
+    if (far(FORT) > 170) { if (visiting) return comeBack(); fight = null; for (const id of ['juno', 'bram']) { const f = folk.find(v => v.id === id); [f.x, f.y] = f.home; } return say('Juno: "Running away? HA!"'); }
     for (const k of fight.kids) {
       if (now > k.next) {
         k.out = !k.out; k.next = now + (k.out ? 1.2 + Math.random() * .7 : .5 + Math.random() * .8); k.throws = k.out && Math.random() < .6 ? now + .55 : 0;
@@ -250,6 +281,7 @@ const Game = (() => {
     fight.balls = fight.balls.filter(b => b.t < 1);
     if (fight.hits < HITS) return;
     for (const k of fight.kids) [k.f.x, k.f.y] = k.f.home;
+    if (visiting) { fight = null; return bowOut(10, 'You won! 10 bells'); }
     fight = null; ball = freshBall(); advance(11); Sound.play('tree');
     tell('Juno', ['Okay, okay! The lantern is yours.', 'The east trail is buried deep. So roll a HUGE snowball into it!']);
   }
@@ -263,7 +295,7 @@ const Game = (() => {
   }
   function sing(i, own) { Sound.play('toot', i + (own ? 3 : 0)); echo.lit = { i, until: now + .38 }; echo.notes.push({ i, own, at: now }); announce(NOTES[i][0]); }
   function updateEcho() {
-    if (far(SOUTH) > 60) { echo = null; buildControls(); return say('Come back when you feel musical'); }
+    if (far(SOUTH) > 60) { if (visiting) return comeBack(); echo = null; buildControls(); return say('Come back when you feel musical'); }
     echo.notes = echo.notes.filter(n => now - n.at < 1.6);
     if (now < echo.at) return;
     if (echo.won) { if (echo.round + 1 < ROUNDS.length) { echo.round++; echo.won = false; newTune(); } else callDot(); return; }
@@ -283,7 +315,7 @@ const Game = (() => {
   }
   function updatePlough() {
     const t = now - plough.at;
-    if (!plough.through && t > 1) { plough.through = true; for (let i = 0; i < 7; i++) splat(SOUTH[0] - 21 + i * 7, 500, 14); World.drifts.station.set(true); Sound.play('boom'); advance(18); perform('cheer', 1.4); buildControls(); chat('A tiny snow plough?!', me); }
+    if (!plough.through && t > 1) { plough.through = true; for (let i = 0; i < 7; i++) splat(SOUTH[0] - 21 + i * 7, 500, 14); World.drifts.station.set(true); Sound.play('boom'); if (visiting) bowOut(10, 'It is Dot, the plough! 10 bells'); else advance(18); perform('cheer', 1.4); buildControls(); chat('A tiny snow plough?!', me); }
     if (t > 4.4) plough = null;
   }
   function drawEcho() {
@@ -361,6 +393,9 @@ const Game = (() => {
     if (!settings.calm) for (let k = 0; k < 16; k++) sparks.push({ x: x + 1, y: b - 42, foot: b, vx: (Math.random() - .5) * 40, vy: -10 - Math.random() * 30, drag: 1, grav: 40, life: .8 + Math.random() * .6 });
     if (lampsLit() === LAMP_COUNT) { advance(2); say('Every lamp is lit! Now the tree'); } else { save(); announce(QUESTS[1].goal()); }
   }
+  function brushLamps() {                                // with the flame in hand, running past is enough
+    if (state.quest === 1 && !Night.on && !visiting) World.LAMPS.forEach(([x, b], i) => { if (!state.lamps[i] && far([x + 1, b + 4]) < 30) lightLamp(i); });
+  }
   function startTrim() { stop(); sparks.length = 0; Trim.start(state.quest === 2); open('trim'); }
   function keepTrim(trim) { state.trim = trim; Trim.wear(trim); save(); }
   function finishTrim(trim, bells) {
@@ -374,7 +409,7 @@ const Game = (() => {
   function startShift() { stop(); Cocoa.start(); open('cocoa'); }
   function finishShift(earned) {
     state.bells += earned; state.best = Math.max(state.best, earned);
-    if (state.quest === 3) advance(4); else save();
+    if (state.quest === 3) { advance(5); news = 'Clove gave you a shovel! Dig north'; } else save();
   }
   function startMail() { stop(); sparks.length = 0; Mail.start(); open('mail', 'near'); }
   function finishMail(sorted, bells, needed) {                   // true for a new best night
@@ -423,6 +458,7 @@ const Game = (() => {
   function things() {
     const list = [];
     if (Night.on) return nightThings();
+    if (visiting || arriving) return list;
     for (const f of folk) if (!fight?.kids.some(k => k.f === f)) list.push({ who: f, at: [f.x, f.y], y: f.y, reach: f.reach || 24, box: [Math.round(f.x) - 20, Math.round(f.y) - 38, 40, 42], paint: p => drawFolk(p, f), label: f.animal ? 'Pet' : 'Talk', act: () => greet(f) });
     if (far([pet.x, pet.y]) < 90) list.push({ who: pet, at: [pet.x, pet.y], y: pet.y, reach: 26, box: [Math.round(pet.x) - 9, Math.round(pet.y) - 14, 18, 17], paint: drawPet, label: 'Pet', act: petCat });
     for (const [id, pages] of Object.entries(DOORS)) {
@@ -497,10 +533,10 @@ const Game = (() => {
     return close;
   }
   function drawOutline(t) {                              // a bright line around exactly those pixels
-    const [bx, by, w, h] = t.box, c = sketch(w + 2, h + 2), p = c.getContext('2d'), stamp = sketch(w + 2, h + 2), s = stamp.getContext('2d');
-    s.translate(1 - bx, 1 - by); t.paint(s);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p.drawImage(stamp, dx, dy);
-    p.globalCompositeOperation = 'source-in'; p.fillStyle = '#fff3c4'; p.fillRect(0, 0, w + 2, h + 2);
+    const [bx, by, w, h] = t.box, c = View.sheet(w + 2, h + 2), p = c.getContext('2d'), stamp = View.sheet(w + 2, h + 2), s = stamp.getContext('2d');
+    s.setTransform(2, 0, 0, 2, 2 - bx * 2, 2 - by * 2); t.paint(s);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p.drawImage(stamp, dx * 2, dy * 2);
+    p.globalCompositeOperation = 'source-in'; p.fillStyle = '#fff3c4'; p.fillRect(0, 0, c.width, c.height);
     p.globalCompositeOperation = 'destination-out'; p.drawImage(stamp, 0, 0);
     if (t.house?.shape) View.front(t.house, c, bx - 1, by - 1); else View.board(c, bx - 1, by - 1, t.y, t.who ? { dx: t.who.x - Math.round(t.who.x), iy: Math.round(t.y) } : {});
   }
@@ -516,7 +552,7 @@ const Game = (() => {
       if (echo && /^(Digit|Numpad)[1-3]$/.test(e.code)) { if (!e.repeat) blow(+e.code.slice(-1) - 1); return true; }
       if (MOVES[e.code]) { keys.add(e.code); following = false; route = []; wish = held = null; me.seat = null; e.preventDefault(); return true; }
       if (e.code === 'Escape') { if (!e.repeat) { Sound.play('select'); stop(); open('menu'); } return true; }
-      if (e.code === 'KeyM') { if (!Night.on) openMap(); return true; }
+      if (e.code === 'KeyM') { if (!Night.on && !visiting && !arriving) openMap(); return true; }
       if (e.code === 'KeyG') { if (!e.repeat) follow(); return true; }
       const onButton = document.activeElement?.closest('#controls > button');
       if (e.code === 'KeyE' || (!onButton && (e.code === 'Space' || e.code === 'Enter'))) { e.preventDefault(); if (!e.repeat) act(); return true; }
@@ -539,13 +575,14 @@ const Game = (() => {
   }
   /* ---------- finding the way ---------- */
   function follow() {                                    // walk to the goal, through other areas if need be
+    if (visiting || arriving) return;
     const spot = !fight && questSpot();
     if (!spot) { if (!fight) say(Night.on ? 'All safe. For now.' : 'Nowhere to be. Enjoy the snow!'); return; }
     if (ball) return say('Push the ball yourself: walk into it');
     wish = held = null; walkTo(...spot, true); following = true; Sound.play('move');
   }
   function findWay() {                                   // the real walking route, worked out again only when you or the goal have moved on
-    const spot = screen === 'village' && !fight && !ball && questSpot();
+    const spot = screen === 'village' && !fight && !ball && !visiting && !arriving && questSpot();
     if (!spot) { guide = null; return; }
     if (!guide || Math.hypot(guide.to[0] - spot[0], guide.to[1] - spot[1]) > 10 || (now > guide.again && far(guide.from) > 14)) guide = { to: spot, from: [me.x, me.y], again: now + .4, way: World.route(me.x, me.y, ...spot) };
     if (!following) return;
@@ -617,9 +654,9 @@ const Game = (() => {
     walkTo(...(found ? standBy(found) : [x, y]), quick);
     if (goal && !found) goal.shown = now + .6;
   }
-  const SHOWS = { cocoa: Cocoa, sled: Sled, prism: Prism, trim: Trim, wardrobe: Wardrobe, mail: Mail };           // mini-games that take over the screen
+  const SHOWS = { cocoa: Cocoa, sled: Sled, drop: Drop, prism: Prism, trim: Trim, wardrobe: Wardrobe, mail: Mail };           // mini-games that take over the screen
   function listen() {
-    Sled.listen(); Trim.listen(); Wardrobe.listen();
+    Sled.listen(); Drop.listen(); Trim.listen(); Wardrobe.listen();
     canvas.addEventListener('pointerdown', e => { if (screen === 'village' && e.button === 0) { document.activeElement?.blur(); press(e); } });
     canvas.addEventListener('pointermove', e => { hover = e.pointerType === 'mouse' ? [e.clientX / css, e.clientY / css] : null; hoverAt = now; if (held) held = [e.clientX / css, e.clientY / css]; });
     canvas.addEventListener('pointerleave', () => { hover = null; });
@@ -639,7 +676,7 @@ const Game = (() => {
     for (const k of keys) if (MOVES[k]) { dx += MOVES[k][0]; dy += MOVES[k][1]; }
     if (held && now > replanAt) { replanAt = now + .1; const [x, y] = View.ground(...held); if (now - tapAt > .2 && Math.hypot(x - me.x, y - me.y) > 6) walkTo(x, y, me.run); }     // keep following a held pointer
     if (wish?.who && goal && now > replanAt) { replanAt = now + .25; const t = things().find(v => v.who === wish.who); if (t) { wish = t; const [x, y] = standBy(t); if (Math.hypot(goal[0] - x, goal[1] - y) > 5) walkTo(x, y, me.run); } }
-    const oldX = me.x, oldY = me.y, top = ball && now - (ball.pushed || 0) < .2 ? 52 : Night.on || keys.has('Shift') || (me.run && route.length) ? RUN : WALK;
+    const oldX = me.x, oldY = me.y, top = ball && now - (ball.pushed || 0) < .2 ? 52 : Night.on ? CREEP : following ? DASH : keys.has('Shift') || (me.run && route.length) ? RUN : WALK;
     if (route.length && !dx && !dy) {
       let remaining = 0, at = [me.x, me.y]; for (const p of route) { remaining += Math.hypot(p[0] - at[0], p[1] - at[1]); at = p; }
       me.speed += (Math.min(top, 26 + remaining * 5) - me.speed) * (1 - Math.exp(-dt * 11));                             // ease in, ease out
@@ -660,7 +697,7 @@ const Game = (() => {
     if (screen !== 'village') return;
     me.oldX = oldX; me.oldY = oldY; if (route.length || dx || dy) movedAt = now;
     const mx = me.x - oldX, my = me.y - oldY, moved = Math.hypot(mx, my), pace = moved / (dt || 1);
-    me.moving = pace > 5; me.striding = me.moving && !!(dx || dy || route.length); me.quick = pace > 80;
+    me.moving = pace > 5; me.striding = me.moving && !!(dx || dy || route.length); me.quick = pace > 90;
     if (me.moving) { me.seat = null; if (me.striding) face(me, mx, my); if (me.pose && now > me.pose.from + .15) me.pose = null; me.stride += moved / (me.quick ? 34 : 21) * 8; }
     else if (!route.length) me.stride = 0;
     idle = me.moving ? 0 : idle + dt;
@@ -701,6 +738,7 @@ const Game = (() => {
   }
   function update(dt) {
     fade = Math.max(0, fade - dt * 1.6);
+    if (arriving?.at && screen === 'village') updateArrival();
     lampLevels.forEach((v, i) => { const on = i < LAMP_COUNT ? state.lamps[i] : treeLitNow(); lampLevels[i] = Math.max(0, Math.min(1, v + (on ? 1 : -1) * dt * 1.4)); });
     gemLevels.forEach((v, i) => { if (screen === 'village') gemLevels[i] = Math.max(0, Math.min(1, v + (state.gems[i] ? 1 : -1) * dt * .8)); });
     prints = prints.filter(p => now - p.at < 14);
@@ -713,7 +751,8 @@ const Game = (() => {
     Service.update(dt, announce);                        // it goes on while you look at the map or talk to someone
     if (screen !== 'village') return;
     if (news) { say(news); Sound.play('star'); news = ''; }
-    if (!Night.on || Night.phase === 'on') walk(dt); findWay(); treadTracks();
+    if (visiting?.over && now > visiting.over) return comeBack();
+    if ((!Night.on || Night.phase === 'on') && !arriving) walk(dt); brushLamps(); findWay(); treadTracks();
     if (Night.on) { Night.update(dt, hover && hoverAt > movedAt ? View.ground(...hover) : null); if (screen === 'village') folk.forEach(f => wander(f, dt)); return; }
     if (screen === 'village' && fight) updateFight(dt);
     if (echo) updateEcho();
@@ -896,6 +935,7 @@ const Game = (() => {
     const back = (x, y, w, h) => { g.fillStyle = 'rgba(20,16,40,.72)'; g.fillRect(x, y, w, h); };
     if (Night.on) Night.drawHud(back); else { back(5, 5, textWidth(bells) + 21, 14); bellIcon(g, 9, 7); text(g, bells, 21, 9, '#ffe27d'); }
     const y = W < 260 ? 23 : 21; const tip = controls.find(c => c.id === 'goal'), hot = tip && isHot(tip);
+    if (visiting?.over || arriving) return controls.filter(c => c.board).forEach(drawBoard), drawBubble();
     back(5, y, w + 10, 13); text(g, goalText, 10, y + 3, hot || following ? '#ffe27d' : '#fff3dc'); sprite(g, ['a...', 'aa..', 'aaa.', 'aa..', 'a...'], { a: following && now % .6 < .3 ? '#fff6cf' : '#ffd86b' }, w + 6, y + 4);
     if (screen === 'village' && shownGoal !== goalText) { shownGoal = goalText; buildControls(); }
     const mark = questSpot();
@@ -939,8 +979,8 @@ const Game = (() => {
   }
 
   return {
-    begin, leave, midnight, goHome, travel, isOpen, aboutRegion, buy, wear, buyClothes, pick, things, finishRun, finishPuzzle, listen, key, frame, openMap, closeMap, goTo, finishShift, finishEarly, finishMail, keepTrim, finishTrim, save,
-    get active() { return !!state; }, get saved() { return saved; }, get state() { return state; }, get me() { return me; }, get cat() { return pet; }, get folk() { return folk; },
+    begin, leave, midnight, visit, comeBack, crash, bank, goHome, travel, isOpen, aboutRegion, buy, wear, buyClothes, pick, things, finishRun, finishPuzzle, listen, key, frame, openMap, closeMap, goTo, finishShift, finishEarly, finishMail, keepTrim, finishTrim, save,
+    get active() { return !!state; }, get visiting() { return visiting; }, get saved() { return saved; }, get state() { return state; }, get me() { return me; }, get cat() { return pet; }, get folk() { return folk; },
     get levels() { return state.area === 'caves' ? gemLevels : lampLevels; },
     questSpot, get ware() { return ware(); }, get fight() { return fight; }, get echo() { return echo; }, get ball() { return ball; }, get route() { return route; }, 
     controls() {
@@ -948,7 +988,7 @@ const Game = (() => {
       if (SHOWS[screen]) return SHOWS[screen].controls();
       if (screen === 'talk') return [{ id: 'next', label: `${talk.name}: ${talk.pages[talk.page]}`, x: 0, y: 0, w: W, h: H, click: nextPage }];      // anywhere on the screen goes on
       return [{ id: 'menu', label: 'Menu', board: true, x: W - 42, y: 8, w: 36, h: 14, click: () => { Sound.play('select'); stop(); open('menu'); } },
-        ...(Night.on ? [] : [{ id: 'map', label: 'Map', board: true, x: W - 80, y: 8, w: 32, h: 14, click: openMap }]),
+        ...(Night.on || visiting ? [] : [{ id: 'map', label: 'Map', board: true, x: W - 80, y: 8, w: 32, h: 14, click: openMap }]),
         ...(echo ? NOTES.map(([label], i) => ({ id: 'note' + i, tone: i, label: `${label} note`, x: (W >> 1) - 66 + i * 45, y: H - 42, w: 42, h: 34, click: () => blow(i) })) : []),
         { id: 'goal', label: `${step().goal()}. Walk there`, x: 5, y: W < 260 ? 23 : 21, w: textWidth(step().goal()) + 20, h: 13, click: follow }];
     },
