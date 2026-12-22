@@ -102,7 +102,7 @@ const Life = (() => {
     g.globalAlpha = 1;
   }
   const theDeer = {}, theSnowman = {}, thePresents = {};
-  const robinSpot = () => [L.signX - 34, L.signBase - 75];
+  const robinSpot = () => [L.signX - 34, L.signBase - 94];
 
   // Buildings, props and people in one list, sorted by where they stand, so anyone can walk around anything.
   function draw() {

@@ -36,10 +36,11 @@ const Game = (() => {
   const ware = () => state.quest === 4 ? SHOVEL : null, saving = () => state.bells < SHOVEL.price;
   const DIG = { region: 'woods', at: [400, 98], done: 'The woods are open!' };
   // In another area the arrow points at the way out.
-  function questSpot() { const q = QUESTS[state.quest], spot = (q.area || 'hollow') === state.area ? q.at() : state.quest === QUESTS.length - 1 ? null : (World.exits[q.area || 'hollow'] || World.exits.hollow).at; return spot || null; }
-  const isOpen = region => state.quest >= (region.opens ?? Infinity);
+  const step = () => Night.on ? Night.quest : QUESTS[state.quest];
+  function questSpot() { const q = step(), spot = (q.area || 'hollow') === state.area ? q.at() : state.quest === QUESTS.length - 1 ? null : (World.exits[q.area || 'hollow'] || World.exits.hollow).at; return spot || null; }
+  const isOpen = region => !Night.on && state.quest >= (region.opens ?? Infinity);
   const aboutRegion = r => isOpen(r) ? r.about : `${r.about} Snowed in for now.`;
-  const treeLitNow = () => state.quest > 2;
+  const treeLitNow = () => state.quest > 2 && (!Night.on || Night.phase === 'dawn');
   const any = (...lines) => [lines[Math.floor(Math.random() * lines.length)]];
   // lines(): one line floats over their head; several lines open the dialogue box.
   const VILLAGERS = [
@@ -88,6 +89,7 @@ const Game = (() => {
   let state = null, saved = load(), warned = false;
   let me, pet, folk, lampLevels, gemLevels, news, prints, route, goal, keys = new Set(), wish, talk, toast, titles = [], bubble, fight, ball, echo, plough, cheerUntil = 0, burstAt = 0, fade = 0, savedAt = 0, idle = 0, digs = 0;
   let jingled = 0, guide = null, following = false, shownGoal = '';                          // finding the way: the lights on the ground, and whether you walk there by yourself
+  let hoverAt = -9, movedAt = 0;
   let hover = null, pointed = null, held = null, tapAt = -9, replanAt = 0;       // the pointer: where it rests, and whether it is pressed on the ground
 
   /* ---------- saving ---------- */
@@ -103,10 +105,12 @@ const Game = (() => {
     } catch { return null; }                             // no save, or not one of ours
   }
   function save() {
-    if (!state) return;
+    if (!state || Night.on) return;                      // a snowman night never touches your village
     state.x = Math.round(me.x); state.y = Math.round(me.y);
-    saved = structuredClone(state); savedAt = now;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+    saved = structuredClone(state); savedAt = now; store();
+  }
+  function store() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); }
     catch { if (!warned) { warned = true; say('This browser will not keep your save'); } }
   }
 
@@ -122,6 +126,21 @@ const Game = (() => {
     else tell('Snowbell Hollow', ['Christmas Eve. WHOOSH! Every light in the village just blew out.']);
     save();
   }
+  /* ---------- the snowman night: played on a copy of your village (night.js has the rules) ---------- */
+  let fromTitle = false;
+  function midnight(n = 1) {
+    if (!Night.on) { fromTitle = !state; save(); }
+    Surprises.stop(); Night.on = true;
+    state = { ...structuredClone(saved || FRESH), area: 'hollow', quest: QUESTS.length - 1, lamps: Array(LAMP_COUNT).fill(true) };
+    me = { flip: false, view: 'down', stride: 0 }; dress(); Trim.wear(state.trim);
+    lampLevels = [...state.lamps.map(Number), 0]; gemLevels = state.gems.map(Number); news = ''; toast = null; cheerUntil = digs = 0;
+    arrive('hollow', [396, 340]); folk = folk.filter(f => LOOKS[f.look] && ['clove', 'wick', 'pip', 'holly', 'fern', 'juno'].includes(f.id));
+    titles = []; arriveAt(`Night ${n}`, 'Midnight');
+    Night.start(n, { me, folk, cat: pet, lamps: state.lamps, chat, say, splat, perform, stop, bank, over: () => open('nightover') });
+    open('village');
+  }
+  function bank(bells) { if (!saved) return false; saved.bells += bells; store(); return true; }
+  function goHome() { Night.stop(); sparks.length = 0; if (fromTitle) { state = null; open('title', 'night'); } else begin(saved); }
   function arrive(area, spot) {                         // step into an area; everything that lives there wakes up
     World.enter(area); state.area = area; titles = []; arriveAt(areaName(area)); sparks.length = 0; prints = []; fade = 1; guide = null; for (const p of World.PRINTS) p.lit = 0;
     if (area === 'hollow') for (const r of REGIONS) World.drifts[r.id]?.set(isOpen(r));
@@ -144,7 +163,7 @@ const Game = (() => {
     open('village'); save();
     if (onward) follow();
   }
-  function leave() { save(); Service.enter(false); state = null; sparks.length = 0; open('title', 'continue'); }
+  function leave() { if (Night.on) return goHome(); save(); Service.enter(false); state = null; sparks.length = 0; open('title', 'continue'); }
   function stop() { keys.clear(); following = false; route = []; goal = wish = held = null; if (me) me.vx = me.vy = me.speed = 0; }
 
   /* ---------- talking ---------- */
@@ -403,11 +422,12 @@ const Game = (() => {
   const thing = (o, at, reach, label, act) => ({ ...pictureOf(o), at, reach, label, act });
   function things() {
     const list = [];
+    if (Night.on) return nightThings();
     for (const f of folk) if (!fight?.kids.some(k => k.f === f)) list.push({ who: f, at: [f.x, f.y], y: f.y, reach: f.reach || 24, box: [Math.round(f.x) - 20, Math.round(f.y) - 38, 40, 42], paint: p => drawFolk(p, f), label: f.animal ? 'Pet' : 'Talk', act: () => greet(f) });
     if (far([pet.x, pet.y]) < 90) list.push({ who: pet, at: [pet.x, pet.y], y: pet.y, reach: 26, box: [Math.round(pet.x) - 9, Math.round(pet.y) - 14, 18, 17], paint: drawPet, label: 'Pet', act: petCat });
     for (const [id, pages] of Object.entries(DOORS)) {
       const h = World.houses[id];
-      if (h) list.push(thing(h.art, [h.x + (h.w >> 1), h.base + 3], 14, id === 'workshop' && state.quest > 3 ? 'Shop' : 'Knock', () => { Sound.play('tap'); me.view = 'up'; if (id === 'workshop' && ware()) { stop(); open('shop'); } else if (id === 'workshop' && state.quest > 4) shopClothes(); else chat(pages[0], [h.x + (h.w >> 1), h.base - 14]); }));
+      if (h) list.push(thing(h.art, [h.x + (h.w >> 1), h.base + 3], 14, id === 'workshop' && state.quest > 3 ? 'Shop' : id === 'tower' ? 'Midnight' : 'Knock', () => { Sound.play('tap'); me.view = 'up'; if (id === 'tower') { stop(); open('midnight'); } else if (id === 'workshop' && ware()) { stop(); open('shop'); } else if (id === 'workshop' && state.quest > 4) shopClothes(); else chat(pages[0], [h.x + (h.w >> 1), h.base - 14]); }));
     }
     for (const p of World.props) list.push({ at: [p.x, p.y + 2], y: p.y, reach: Math.max(20, p.box[2] / 2 + 8), box: p.box, paint: q => p.paint(q, p.x, p.y, p.n), label: p.kind === 'market' && p.n === 3 ? 'Clothes' : p.use.label, act: () => { face(me, p.x - me.x, p.y - me.y); if (p.kind === 'market' && p.n === 3) shopClothes(); else if (p.use.act) USES[p.use.act](p); else { Sound.play('pop'); chat(Array.isArray(p.use.says) ? p.use.says[p.n % p.use.says.length] : p.use.says, [p.x, p.box[1] + 10]); } } });
     if (state.area === 'woods') {
@@ -452,6 +472,16 @@ const Game = (() => {
     list.push(thing(objectAt(240, 430), [240, 434], 24, 'Hug', () => { Sound.play('pop'); perform('cheer', .8); chat(any('Brrr-illiant!', 'Mind the nose.', 'A warm hug? Careful!')[0], [240, 396]); }));
     return list;
   }
+  function nightThings() {
+    const list = folk.map(f => ({ who: f, at: [f.x, f.y], y: f.y, reach: 20, box: [Math.round(f.x) - 20, Math.round(f.y) - 38, 40, 42], paint: p => drawFolk(p, f), label: 'Talk', act: () => greet(f) }));
+    for (const m of Night.men) {
+      const near = m.friend && far([m.x, m.y]) < 26;
+      if (now > m.dizzy) list.push({ who: m, behind: !Night.inBeam(m), quiet: !near && !Night.canThrow, at: [m.x, m.y], y: m.y, reach: m.friend ? 26 : Night.REACHES, box: [Math.round(m.x) - 20, Math.round(m.y) - 50, 40, 54], paint: p => Night.drawMan(p, m), label: m.friend ? 'Hug' : 'Throw', act: () => m.friend ? Night.hug(m) : Night.toss(m) });
+    }
+    World.LAMPS.forEach(([x, b], i) => { if (!state.lamps[i]) list.push(thing(objectAt(x, b), [x + 1, b + 1], 20, 'Light', () => Night.light(i))); });
+    list.push(thing(World.houses.belfry.art, [722, 250], 24, 'Ring', Night.ring));
+    return list;
+  }
   const PROBE = 11, probe = sketch(PROBE, PROBE).getContext('2d', { willReadFrequently: true });
   function pick(sx, sy, slack) {                         // what is under this spot on the screen? The front-most thing wins; near misses come second
     const near = things().flatMap(t => { const at = z => [t, ...View.local(sx, sy, t.y, z)]; return t.deep ? [at(0), at(t.deep / 2), at(t.deep)] : [at(0)]; })
@@ -475,7 +505,7 @@ const Game = (() => {
     if (t.house?.shape) View.front(t.house, c, bx - 1, by - 1); else View.board(c, bx - 1, by - 1, t.y, t.who ? { dx: t.who.x - Math.round(t.who.x), iy: Math.round(t.y) } : {});
   }
   const canReach = t => far(t.at) < (t.reach || REACH);
-  const nearest = () => things().filter(canReach).sort((a, b) => far(a.at) + (a.who === pet ? 14 : 0) - far(b.at) - (b.who === pet ? 14 : 0))[0];
+  const nearest = () => things().filter(t => canReach(t) && !t.behind).sort((a, b) => far(a.at) + (a.who === pet ? 14 : 0) - far(b.at) - (b.who === pet ? 14 : 0))[0];
   function act() { if (fight) { const k = fight.kids.filter(k => k.up > .2)[0]; return k ? throwAt(k.f.x, 430) : throwAt(me.x, me.y - 60); } const t = nearest(); if (t) t.act(); }
 
   /* ---------- input: keys, or click where you want to go ---------- */
@@ -486,7 +516,7 @@ const Game = (() => {
       if (echo && /^(Digit|Numpad)[1-3]$/.test(e.code)) { if (!e.repeat) blow(+e.code.slice(-1) - 1); return true; }
       if (MOVES[e.code]) { keys.add(e.code); following = false; route = []; wish = held = null; me.seat = null; e.preventDefault(); return true; }
       if (e.code === 'Escape') { if (!e.repeat) { Sound.play('select'); stop(); open('menu'); } return true; }
-      if (e.code === 'KeyM') { openMap(); return true; }
+      if (e.code === 'KeyM') { if (!Night.on) openMap(); return true; }
       if (e.code === 'KeyG') { if (!e.repeat) follow(); return true; }
       const onButton = document.activeElement?.closest('#controls > button');
       if (e.code === 'KeyE' || (!onButton && (e.code === 'Space' || e.code === 'Enter'))) { e.preventDefault(); if (!e.repeat) act(); return true; }
@@ -510,7 +540,7 @@ const Game = (() => {
   /* ---------- finding the way ---------- */
   function follow() {                                    // walk to the goal, through other areas if need be
     const spot = !fight && questSpot();
-    if (!spot) { if (!fight) say('Nowhere to be. Enjoy the snow!'); return; }
+    if (!spot) { if (!fight) say(Night.on ? 'All safe. For now.' : 'Nowhere to be. Enjoy the snow!'); return; }
     if (ball) return say('Push the ball yourself: walk into it');
     wish = held = null; walkTo(...spot, true); following = true; Sound.play('move');
   }
@@ -591,7 +621,7 @@ const Game = (() => {
   function listen() {
     Sled.listen(); Trim.listen(); Wardrobe.listen();
     canvas.addEventListener('pointerdown', e => { if (screen === 'village' && e.button === 0) { document.activeElement?.blur(); press(e); } });
-    canvas.addEventListener('pointermove', e => { hover = e.pointerType === 'mouse' ? [e.clientX / css, e.clientY / css] : null; if (held) held = [e.clientX / css, e.clientY / css]; });
+    canvas.addEventListener('pointermove', e => { hover = e.pointerType === 'mouse' ? [e.clientX / css, e.clientY / css] : null; hoverAt = now; if (held) held = [e.clientX / css, e.clientY / css]; });
     canvas.addEventListener('pointerleave', () => { hover = null; });
     for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { held = null; });
     addEventListener('keydown', e => { if (e.key === 'Shift') keys.add('Shift'); });
@@ -609,7 +639,7 @@ const Game = (() => {
     for (const k of keys) if (MOVES[k]) { dx += MOVES[k][0]; dy += MOVES[k][1]; }
     if (held && now > replanAt) { replanAt = now + .1; const [x, y] = View.ground(...held); if (now - tapAt > .2 && Math.hypot(x - me.x, y - me.y) > 6) walkTo(x, y, me.run); }     // keep following a held pointer
     if (wish?.who && goal && now > replanAt) { replanAt = now + .25; const t = things().find(v => v.who === wish.who); if (t) { wish = t; const [x, y] = standBy(t); if (Math.hypot(goal[0] - x, goal[1] - y) > 5) walkTo(x, y, me.run); } }
-    const oldX = me.x, oldY = me.y, top = ball && now - (ball.pushed || 0) < .2 ? 52 : keys.has('Shift') || (me.run && route.length) ? RUN : WALK;
+    const oldX = me.x, oldY = me.y, top = ball && now - (ball.pushed || 0) < .2 ? 52 : Night.on || keys.has('Shift') || (me.run && route.length) ? RUN : WALK;
     if (route.length && !dx && !dy) {
       let remaining = 0, at = [me.x, me.y]; for (const p of route) { remaining += Math.hypot(p[0] - at[0], p[1] - at[1]); at = p; }
       me.speed += (Math.min(top, 26 + remaining * 5) - me.speed) * (1 - Math.exp(-dt * 11));                             // ease in, ease out
@@ -628,6 +658,7 @@ const Game = (() => {
     }
     if (ball) { pushBall(me.x - oldX, me.y - oldY); hitDrift(); }
     if (screen !== 'village') return;
+    me.oldX = oldX; me.oldY = oldY; if (route.length || dx || dy) movedAt = now;
     const mx = me.x - oldX, my = me.y - oldY, moved = Math.hypot(mx, my), pace = moved / (dt || 1);
     me.moving = pace > 5; me.striding = me.moving && !!(dx || dy || route.length); me.quick = pace > 80;
     if (me.moving) { me.seat = null; if (me.striding) face(me, mx, my); if (me.pose && now > me.pose.from + .15) me.pose = null; me.stride += moved / (me.quick ? 34 : 21) * 8; }
@@ -652,16 +683,17 @@ const Game = (() => {
   function wander(f, dt) {
     f.moving = false; if (f.fixed) return;
     if (f.animal === 'deer') { f.yaw ??= f.flip ? 2.6 : .5; const a = (f.heading ?? f.yaw) - f.yaw; f.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 5); }
-    if (settings.calm || now < cheerUntil) return;
+    if ((settings.calm && !f.path) || now < cheerUntil) return;
     if (fight?.kids.some(k => k.f === f)) return;
-    if (far([f.x, f.y]) < 26) { f.to = null; f.wait = 1.5; if (!f.animal) face(f, me.x - f.x, me.y - f.y); return; }
+    if (!f.path && far([f.x, f.y]) < 26) { f.to = null; f.wait = 1.5; if (!f.animal) face(f, me.x - f.x, me.y - f.y); return; }
+    if (!f.to && f.path) { f.to = f.path.shift(); if (!f.to) f.path = null; return; }      // running home
     if (!f.to) {
       if ((f.wait -= dt) > 0) return;
       const a = Math.random() * 7, r = Math.random() * f.roam, x = f.home[0] + Math.cos(a) * r, y = f.home[1] + Math.sin(a) * r;
       if (World.clear(f.x, f.y, x, y)) f.to = [x, y]; else f.wait = .5;
       return;
     }
-    const [x, y] = f.to, d = Math.hypot(x - f.x, y - f.y), step = (f.animal || LOOKS[f.look]?.child ? 26 : 15) * dt;
+    const [x, y] = f.to, d = Math.hypot(x - f.x, y - f.y), step = (f.animal || LOOKS[f.look]?.child ? 26 : 15) * (f.path ? 3 : 1) * dt;
     if (d <= step) { f.to = null; f.wait = 2 + Math.random() * 5; if (!f.animal) f.view = 'down'; return; }
     f.x += (x - f.x) / d * step; f.y += (y - f.y) / d * step; f.moving = true; f.heading = Math.atan2(y - f.y, x - f.x); face(f, x - f.x, y - f.y); f.flip = x < f.x; f.stride += step;
     f.walked = (f.walked || 0) + step;
@@ -681,7 +713,8 @@ const Game = (() => {
     Service.update(dt, announce);                        // it goes on while you look at the map or talk to someone
     if (screen !== 'village') return;
     if (news) { say(news); Sound.play('star'); news = ''; }
-    walk(dt); findWay(); treadTracks();
+    if (!Night.on || Night.phase === 'on') walk(dt); findWay(); treadTracks();
+    if (Night.on) { Night.update(dt, hover && hoverAt > movedAt ? View.ground(...hover) : null); if (screen === 'village') folk.forEach(f => wander(f, dt)); return; }
     if (screen === 'village' && fight) updateFight(dt);
     if (echo) updateEcho();
     if (plough) updatePlough();
@@ -723,15 +756,16 @@ const Game = (() => {
   }
   function drawMe() {
     if (me.pose && now > me.pose.until) me.pose = null;
-    const x = Math.round(me.x), y = Math.round(me.y), cheer = now < cheerUntil && !me.moving, carry = state.area === 'caves' && !me.pose ? 'lantern' : '';
+    const x = Math.round(me.x), y = Math.round(me.y), cheer = now < cheerUntil && !me.moving, carry = (state.area === 'caves' || Night.on) && !me.pose ? 'lantern' : '';
+    if (Night.lost) return Night.paint(g, x, y, { friend: { look: 'player' } });
     if (me.seat && me.pew) return figure(g, me.seat[0], me.seat[1] + Service.sink, LOOKS.player, { yaw: turned(me, 'up', false, false), pose: Service.mode === 'prayer' ? 'pray' : 'idle', carry: Service.mode === 'hymn' ? 'book' : '' });
     if (me.seat) return figure(g, me.seat[0], me.seat[1] - 2, LOOKS.player, { pose: 'sit', blink: now % 3.7 < .13 });
     footShadow(g, x, y);
     if (me.pose) { const { name, from } = me.pose, view = ['wave', 'reach', 'cheer', 'pray'].includes(name) ? me.view === 'up' ? 'up' : me.view : 'side'; return figure(g, x, y, LOOKS.player, { yaw: turned(me, view, me.flip, false), pose: name, k: Math.floor((now - from) * 8) % (name === 'throw' ? 3 : 4) }); }
     if (cheer) return figure(g, x, y - (settings.calm ? 0 : Math.round(Math.abs(Math.sin(now * 7)) * 3)), LOOKS.player, { yaw: turned(me, 'down', false, false), pose: 'cheer', k: Math.floor(now * 7) % 2 });
     if (me.striding) return figure(g, x, y, LOOKS.player, { yaw: turned(me), pose: ball && now - (ball.pushed || 0) < .15 ? 'push' : me.quick ? 'run' : 'walk', k: Math.floor(me.stride) % 8, carry });
-    const glance = idle > 5 && !settings.calm ? Math.floor(idle / 1.6) % 4 : 0;                                              // look around while waiting
-    figure(g, x, y, LOOKS.player, { yaw: turned(me, glance === 1 || glance === 3 ? 'side' : idle > 5 ? 'down' : me.view, glance === 3 || (!glance && me.flip), false), k: Math.floor(now * 1.3) % 2, blink: now % 3.7 < .13, carry });
+    const bored = idle > 5 && !Night.on, glance = bored && !settings.calm ? Math.floor(idle / 1.6) % 4 : 0;                                              // look around while waiting
+    figure(g, x, y, LOOKS.player, { yaw: turned(me, glance === 1 || glance === 3 ? 'side' : bored ? 'down' : me.view, glance === 3 || (!glance && me.flip), false), k: Math.floor(now * 1.3) % 2, blink: now % 3.7 < .13, carry });
   }
   // Whoever moves: their exact spot, the area their picture covers around their feet, and how to paint it flat.
   function moving() {
@@ -744,6 +778,7 @@ const Game = (() => {
       if (kid) list.push(body(f, { x: f.x, y: 441 }, [-26, -62, 52, 66], () => drawKid(kid)));
       else list.push(body(f, f, [-26, -46, 52, 54], () => { footShadow(g, Math.round(f.x), Math.round(f.y), f.animal === 'deer' ? f.harness ? 12 : 9 : f.animal ? 5 : 6); drawFolk(g, f); }));
     }
+    for (const m of Night.men) list.push(body(m, m, [-22, -56, 44, 62], () => Night.drawMan(g, m)));
     if (ball) { const r = Math.ceil(ball.r) + 5; list.push(body(ball, ball, [-r, -r * 2, r * 2, r * 2 + 10], () => drawBall(g, ball))); }
     if (plough) { const t = now - plough.at, y = t < 1.4 ? 562 - 58 * Math.min(1, t / 1.4) : t < 2.8 ? 504 : 504 + (t - 2.8) ** 2 * 26, x = SOUTH[0]; list.push(body(plough, { x, y }, [-36, -64, 72, 92], () => { drawDot(g, x, Math.round(y), -Math.PI / 2 + (t > 1.4 && t < 2.8 && !settings.calm ? Math.sin(t * 9) * .12 : 0)); smoke(g, x, Math.round(y) - 34, .8, 1, now * 2, 4); })); }
     if (pointed) list.push({ y: pointed.y + .01, draw: () => drawOutline(pointed) });
@@ -779,6 +814,7 @@ const Game = (() => {
     if (state.area === 'caves') return drawGloom(time);
     if (World.indoors) { drawNight('#160a1c', .62, levels, 40); Church.beams(time); return; }
     View.haze();
+    if (Night.on) { drawNight('#04061a', Night.dark, levels, 30, Night.beam()); snowfall(time, -View.x, -View.y * .85); Night.drawOver(); return; }
     drawNight('#070b2e', state.area === 'hollow' ? .62 - .1 * lampLevels.reduce((a, b) => a + b, 0) / lampLevels.length : .54, levels, 34); nightLife(time);              // the village brightens as you light it
     snowfall(time, -View.x, -View.y * .85);
   }
@@ -799,9 +835,10 @@ const Game = (() => {
     lines.forEach((l, i) => text(g, l, left + 5, top + 4 + i * 9, '#4a2a2c'));
   }
   // Night, with a hole of light around everything that shines.
-  function drawNight(color, alpha, levels, mine) {
+  function drawNight(color, alpha, levels, mine, beam = []) {
     const holes = [[View.X(me.x, me.y), View.Y(me.y, 10), mine, .45]];
     for (const l of World.lights) { const now = l.level(levels); if (now > 0) holes.push([View.X(l.x, l.y), View.Y(l.y, l.up || 0), l.r, now, View.s(l.y)]); }
+    for (const [x, y, r, v] of beam) holes.push([View.X(x, y), View.Y(y, 8), r, v, View.s(y)]);
     darkness(g, color, alpha, holes);
   }
   // What the lamps wake in the dark: glitter on the snow and the ice, and eyes between the trees.
@@ -824,6 +861,7 @@ const Game = (() => {
       const v = l.level(levels), k = View.s(l.y), r = Math.round(l.r * .9), x = View.X(l.x, l.y), y = View.Y(l.y), n = (r * 2 + 1) * k;
       if (v > 0 && x > -n && x < W + n && y > -n && y < H + n) { g.globalAlpha = Math.min(1, v * .9); g.drawImage(glowArt(r, l.hue || '#ff9a3c', .55), x - n / 2, y - n / 2, n, n); }
     }
+    if (Night.on) for (const [wx, wy, r, v] of Night.beam()) { const n = (r * 2 + 1) * View.s(wy); g.globalAlpha = v * .7; g.drawImage(glowArt(r, '#ffb45a', .55), View.X(wx, wy) - n / 2, View.Y(wy) - n / 2, n, n); }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
   function drawGloom(time) {                             // the caves: dark, until the great crystals wake
@@ -854,15 +892,15 @@ const Game = (() => {
     lines.forEach((s, i) => { const x = Math.round(W / 2 - textWidth(s) / 2), y = top + 14 + i * 11; text(g, s, x, y, '#fff3dc'); if (sung > 0) text(g, s.slice(0, sung), x, y, '#ffd86b'); sung -= s.length + 1; });
   }
   function drawHud(time) {
-    const goalText = QUESTS[state.quest].goal(), bells = String(state.bells), w = Math.max(textWidth(goalText), 0) + 10;
+    const goalText = step().goal(), bells = String(state.bells), w = Math.max(textWidth(goalText), 0) + 10;
     const back = (x, y, w, h) => { g.fillStyle = 'rgba(20,16,40,.72)'; g.fillRect(x, y, w, h); };
-    back(5, 5, textWidth(bells) + 21, 14); bellIcon(g, 9, 7); text(g, bells, 21, 9, '#ffe27d');
+    if (Night.on) Night.drawHud(back); else { back(5, 5, textWidth(bells) + 21, 14); bellIcon(g, 9, 7); text(g, bells, 21, 9, '#ffe27d'); }
     const y = W < 260 ? 23 : 21; const tip = controls.find(c => c.id === 'goal'), hot = tip && isHot(tip);
     back(5, y, w + 10, 13); text(g, goalText, 10, y + 3, hot || following ? '#ffe27d' : '#fff3dc'); sprite(g, ['a...', 'aa..', 'aaa.', 'aa..', 'a...'], { a: following && now % .6 < .3 ? '#fff6cf' : '#ffd86b' }, w + 6, y + 4);
     if (screen === 'village' && shownGoal !== goalText) { shownGoal = goalText; buildControls(); }
     const mark = questSpot();
     if (mark && !titles.length && screen === 'village') {                  // an arrow above the goal, or at the edge of the screen towards it, with how far it is
-      const bob = settings.calm ? 0 : Math.round(Math.sin(now * 5) * 1.5), tall = (QUESTS[state.quest].area || 'hollow') === state.area && QUESTS[state.quest].tall || 27;
+      const bob = settings.calm ? 0 : Math.round(Math.sin(now * 5) * 1.5), tall = (step().area || 'hollow') === state.area && step().tall || 27;
       const tx = View.X(...mark), ty = View.Y(mark[1], tall), x = Math.round(Math.max(12, Math.min(W - 12, tx))), my = Math.round(Math.max(46, Math.min(H - 24, ty)));
       if (Math.abs(tx - x) < 6 && Math.abs(ty - my) < 6) sprite(g, ['.ooooooo.', 'oyyyyyyyo', '.oyyyyyo.', '..oyyyo..', '...oyo...', '....o....'], { o: '#5b3128', y: '#ffd86b' }, x - 4, my + bob);
       else {
@@ -874,7 +912,7 @@ const Game = (() => {
     if (screen === 'village') {
       drawBubble();
       if (echo) drawEcho();
-      const t = pointed || (!route.length && !fight && !echo && !me.seat && (!bubble || now > bubble.until) ? nearest() : null), quiet = t?.who === pet && t !== pointed;
+      const t = pointed || (!route.length && !fight && !echo && !me.seat && (!bubble || now > bubble.until) ? nearest() : null), quiet = (t?.who === pet || t?.quiet) && t !== pointed;
       if (t && !quiet && !(bubble && now < bubble.until && pointed && far(t.at) < 60)) speech(g, t.label, Math.round(View.X(...t.at)), Math.max(38, Math.round(View.Y(t.at[1], Math.min(48, t.at[1] - t.box[1]))) - 18));
     }
     if (screen === 'village') drawTitle();
@@ -901,7 +939,7 @@ const Game = (() => {
   }
 
   return {
-    begin, leave, travel, isOpen, aboutRegion, buy, wear, buyClothes, pick, things, finishRun, finishPuzzle, listen, key, frame, openMap, closeMap, goTo, finishShift, finishEarly, finishMail, keepTrim, finishTrim, save,
+    begin, leave, midnight, goHome, travel, isOpen, aboutRegion, buy, wear, buyClothes, pick, things, finishRun, finishPuzzle, listen, key, frame, openMap, closeMap, goTo, finishShift, finishEarly, finishMail, keepTrim, finishTrim, save,
     get active() { return !!state; }, get saved() { return saved; }, get state() { return state; }, get me() { return me; }, get cat() { return pet; }, get folk() { return folk; },
     get levels() { return state.area === 'caves' ? gemLevels : lampLevels; },
     questSpot, get ware() { return ware(); }, get fight() { return fight; }, get echo() { return echo; }, get ball() { return ball; }, get route() { return route; }, 
@@ -910,9 +948,9 @@ const Game = (() => {
       if (SHOWS[screen]) return SHOWS[screen].controls();
       if (screen === 'talk') return [{ id: 'next', label: `${talk.name}: ${talk.pages[talk.page]}`, x: 0, y: 0, w: W, h: H, click: nextPage }];      // anywhere on the screen goes on
       return [{ id: 'menu', label: 'Menu', board: true, x: W - 42, y: 8, w: 36, h: 14, click: () => { Sound.play('select'); stop(); open('menu'); } },
-        { id: 'map', label: 'Map', board: true, x: W - 80, y: 8, w: 32, h: 14, click: openMap },
+        ...(Night.on ? [] : [{ id: 'map', label: 'Map', board: true, x: W - 80, y: 8, w: 32, h: 14, click: openMap }]),
         ...(echo ? NOTES.map(([label], i) => ({ id: 'note' + i, tone: i, label: `${label} note`, x: (W >> 1) - 66 + i * 45, y: H - 42, w: 42, h: 34, click: () => blow(i) })) : []),
-        { id: 'goal', label: `${QUESTS[state.quest].goal()}. Walk there`, x: 5, y: W < 260 ? 23 : 21, w: textWidth(QUESTS[state.quest].goal()) + 20, h: 13, click: follow }];
+        { id: 'goal', label: `${step().goal()}. Walk there`, x: 5, y: W < 260 ? 23 : 21, w: textWidth(step().goal()) + 20, h: 13, click: follow }];
     },
   };
 })();

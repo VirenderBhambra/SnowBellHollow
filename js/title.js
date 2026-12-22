@@ -121,12 +121,13 @@ const toggle = (id, label, get, set) => ({ id, label, pressed: get, click: () =>
 function describeControls() {
   if (screen === 'title') {
     aimCamera();                                              // coming back from the village, it still looks at that
-    const w = 82, h = 17, x = L.signX - (w >> 1), top = L.signBase - 72;
+    const w = 82, h = 17, x = L.signX - (w >> 1), top = L.signBase - 91;
     const sign = [
       { id: 'new', label: 'New Game', click: () => { Sound.play('select'); if (Game.saved) open('restart'); else Game.begin(); } },
       { id: 'continue', label: 'Continue', note: Game.saved ? '' : 'no saved game yet', disabled: !Game.saved, click: () => { if (Game.saved) { Sound.play('select'); Game.begin(Game.saved); } } },
+      { id: 'night', label: 'Snowmen!', click: () => { Sound.play('select'); Game.midnight(); } },
       { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } },
-    ].map((c, i) => ({ ...c, board: true, x: x + [0, 3, -2][i], y: top + i * 21, w, h }));
+    ].map((c, i) => ({ ...c, board: true, x: x + [0, 3, -2, 2][i], y: top + i * 20, w, h }));
     const scene = [...Life.controls(), ...village.map((v, i) => ({ id: 'light' + i, label: `Light the ${BUILDINGS[i].name}`, pressed: () => lit[i].on, click: () => setLight(i, !lit[i].on), place: () => onScreen(v.x, v.y, v.w, v.h, v.base) })),
       { id: 'tree', label: 'Light the Christmas tree', pressed: () => lit[TREE].on, click: () => setLight(TREE, !lit[TREE].on), place: () => onScreen(L.village - 18, L.treeBase - 78, 36, 66, L.treeBase) },
       { id: 'lamp', label: 'Light the street lamp', pressed: () => lit[LAMP].on, click: () => setLight(LAMP, !lit[LAMP].on), place: () => onScreen(L.lamp[0] - 5, L.lamp[1] - 36, 12, 36, L.lamp[1]) },
@@ -160,13 +161,19 @@ const PANELS = {
     const poor = Game.state.bells < Game.ware.price;
     return [{ id: 'buy', label: `Buy the ${Game.ware.short}`, disabled: poor, note: poor ? 'not enough bells yet' : '', click: () => Game.buy() }, { id: 'back', label: 'Not now', click: closePanel }];
   } },
-  menu: { title: 'Paused', buttons: [
+  midnight: { title: 'One minute to midnight', lines: ['The snowmen look closer', 'than they did before.'], buttons: [
+    { id: 'stay', label: 'Stay up', click: () => { Sound.play('select'); Game.midnight(); } }, { id: 'back', label: 'Not tonight', click: closePanel }] },
+  nightover: { get title() { return Night.result.title; }, lines: () => Night.result.lines, get buttons() {
+    return [{ id: 'again', label: Night.result.won ? 'Next night' : 'Try again', click: () => { Sound.play('select'); Game.midnight(Night.result.won ? Night.n + 1 : 1); } }, { id: 'home', label: 'Go home', click: closePanel }];
+  } },
+  menu: { title: 'Paused', get buttons() { return Night.on ? [{ id: 'resume', label: 'Keep going', click: closePanel }, { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } }, { id: 'leave', label: 'Give up', click: () => { Sound.play('select'); Game.goHome(); } }] : [
     { id: 'resume', label: 'Keep playing', click: closePanel }, { id: 'map', label: 'Map', click: () => Game.openMap() },
-    { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } }, { id: 'leave', label: 'Save and leave', click: () => { Sound.play('select'); Game.leave(); } }] },
+    { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } }, { id: 'leave', label: 'Save and leave', click: () => { Sound.play('select'); Game.leave(); } }]; } },
 };
 function closePanel() {
   const from = screen; Sound.play('select');
-  if (from === 'menu' || from === 'shop') open('village');
+  if (from === 'nightover') Game.goHome();
+  else if (['menu', 'shop', 'midnight'].includes(from)) open('village');
   else open(from === 'settings' && Game.active ? 'menu' : 'title', from === 'settings' ? 'settings' : 'new');
 }
 
@@ -238,8 +245,8 @@ function drawTitle(time) {
 
   const x = L.signX, b = L.signBase;
   disc(g, x, b, 20, SNOW.shade, .2);
-  rect(g, x - 4, b - 80, 8, 80, WOOD.line); rect(g, x - 3, b - 79, 6, 79, WOOD.dark); rect(g, x + 1, b - 79, 2, 79, WOOD.mid);
-  rect(g, x - 5, b - 82, 10, 3, SNOW.hi);
+  rect(g, x - 4, b - 99, 8, 99, WOOD.line); rect(g, x - 3, b - 98, 6, 98, WOOD.dark); rect(g, x + 1, b - 98, 2, 98, WOOD.mid);
+  rect(g, x - 5, b - 101, 10, 3, SNOW.hi);
   controls.filter(c => c.board).forEach(drawBoard);
   Life.drawRobin();
   disc(g, x, b + 1, 9, SNOW.light, .3); disc(g, x + 2, b, 6, SNOW.hi, .3);

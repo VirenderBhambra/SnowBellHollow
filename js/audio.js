@@ -20,7 +20,10 @@ const SONGS = [
   { title: 'Carol of the Bells', beats: 3, beat: .33, chords: line('g g g g g f e d g f e d g f e d', 2),       // M. Leontovych, 1916
     tune: line(`${line('bb a:.5 bb:.5 g', 8)} ${line("d' c':.5 d':.5 bb", 4)} ${line("bb' a':.5 bb':.5 g'", 4)}`, 2) },
 ];
-const CHORD_NOTES = { C: [48, 55, 64], F: [53, 57, 60], G: [43, 55, 62], Gm: [48, 58, 64], g: [43, 55, 58], f: [41, 53, 58], e: [39, 51, 58], d: [38, 50, 57], Bb: [46, 58, 62], Am: [45, 57, 60] };
+// The snowman night: it starts slowly and runs faster towards morning. E. Grieg, 1875.
+const NIGHT_SONG = { title: 'In the Hall of the Mountain King', beats: 4, beat: .5, chords: 'Bm Bm Bm Bm F# F# F# F#',
+  tune: "b,:.5 c#:.5 d:.5 e:.5 f#:.5 d:.5 f# f:.5 c#:.5 f e:.5 c:.5 e b,:.5 c#:.5 d:.5 e:.5 f#:.5 d:.5 f#:.5 b:.5 a:.5 f#:.5 d:.5 f#:.5 a:2 f#:.5 g#:.5 a#:.5 b:.5 c#':.5 a#:.5 c#' d':.5 a#:.5 d' c#':.5 a#:.5 c#' f#:.5 g#:.5 a#:.5 b:.5 c#':.5 a#:.5 c#' d':.5 a#:.5 d' c#':2" };
+const CHORD_NOTES = { Bm: [35, 47, 54], 'F#': [42, 54, 58], C: [48, 55, 64], F: [53, 57, 60], G: [43, 55, 62], Gm: [48, 58, 64], g: [43, 55, 58], f: [41, 53, 58], e: [39, 51, 58], d: [38, 50, 57], Bb: [46, 58, 62], Am: [45, 57, 60] };
 // Sung in the church. Old tunes, new words. line = [beat it starts on, words].
 const HYMNS = [
   { title: 'Falling Snow', beats: 3, beat: .66, up: 0, chords: 'C C C C G G C C F F C C F F C C G G C C C G C C', tune: SONGS[0].tune,                                                  // Stille Nacht, 1818
@@ -36,7 +39,7 @@ for (const h of HYMNS) h.lines = h.lines.map(([from, words]) => ({ from, words }
 // Which vowel each syllable of a line is built on: enough to give a voice its shape.
 const vowelsOf = words => words.toLowerCase().split(/[^a-z']+/).filter(Boolean).flatMap(w => (w.replace(/(?<=[a-z]{2}[^aeiouyl])e$/, '').match(/[aeiouy]+/g) || ['e']).map(v => ({ y: 'i' })[v[0]] || v[0]));
 const FORMANTS = { a: [780, 1180, 2750], e: [520, 1780, 2500], i: [320, 2150, 2900], o: [470, 850, 2600], u: [340, 760, 2500] };
-for (const song of [...SONGS, ...HYMNS]) {
+for (const song of [...SONGS, ...HYMNS, NIGHT_SONG]) {
   song.chords = song.chords.split(' ');
   song.bars = song.chords.map(() => []); song.notes = [];
   song.total = song.tune.trim().split(/\s+/).reduce((at, token) => {
@@ -53,7 +56,7 @@ const songBag = shuffleBag(SONGS.map(s => s.title), 'snowbell-songs');   // a di
 const songNamed = title => SONGS.findIndex(s => s.title === title);
 
 const Sound = (() => {
-  let ctx, musicBus, soundBus, songBus, hiss, songIndex = songNamed(songBag.next()), bar = 0, pass = 1, nextBar = 0, hushed = false;
+  let ctx, musicBus, soundBus, songBus, hiss, songIndex = songNamed(songBag.next()), bar = 0, pass = 1, nextBar = 0, hushed = false, haunted = 0;
   const volume = { music: .6, sound: .6 };
 
   function tone(bus, midi, at, length, gain, type = 'sine', slideTo) {
@@ -76,18 +79,18 @@ const Sound = (() => {
   function schedule() {
     if (inside) return;                                    // the organ has the floor
     while (nextBar < ctx.currentTime + 1) {
-      const song = SONGS[songIndex];
+      const song = haunted ? NIGHT_SONG : SONGS[songIndex], beatLong = song.beat / (haunted || 1);
       for (const [note, beat] of song.bars[bar]) {
-        tone(songBus, note + 12, nextBar + beat * song.beat, 1.6, .15);
-        tone(songBus, note + 24, nextBar + beat * song.beat, .6, .04);
+        tone(songBus, note + 12, nextBar + beat * beatLong, haunted ? .5 : 1.6, .15);
+        tone(songBus, note + 24, nextBar + beat * beatLong, .6, .04);
       }
       const chord = CHORD_NOTES[song.chords[bar]];
-      for (let i = 0; i < song.beats; i++) tone(songBus, chord[[0, 1, 2, 1][i]], nextBar + i * song.beat, 1.1, .065, 'triangle');
-      nextBar += song.beat * song.beats;
+      for (let i = 0; i < song.beats; i++) tone(songBus, chord[[0, 1, 2, 1][i]], nextBar + i * beatLong, haunted ? .5 : 1.1, haunted ? .09 : .065, 'triangle');
+      nextBar += beatLong * song.beats;
       if (++bar < song.bars.length) continue;
       bar = 0;
       // short carols play twice
-      if (pass++ * song.total * song.beat > 28) { pass = 1; songIndex = songNamed(songBag.next()); nextBar += 1.2; }
+      if (!haunted && pass++ * song.total * song.beat > 28) { pass = 1; songIndex = songNamed(songBag.next()); nextBar += 1.2; }
     }
   }
   function startSong(index) {
@@ -176,6 +179,7 @@ const Sound = (() => {
     },
     sing(hymn, from, to, words) { if (ctx?.state === 'running' && inside) { nave || room(); sing(hymn, from, to, words); } },
     chant(words, many) { if (ctx?.state === 'running' && inside) { nave || room(); chant(words, many); } return pace(words)[1] + (many ? .2 : 0); },
+    haunt(speed) { const was = haunted; haunted = speed; if (!speed !== !was) startSong(songIndex); },      // 0: back to the carols
     hush(on) { hushed = on; apply(); },
     get song() { return SONGS[songIndex].title; },
     nextSong() { startSong(songNamed(songBag.next())); },
@@ -185,6 +189,7 @@ const Sound = (() => {
       const t = ctx.currentTime, s = (...a) => tone(soundBus, ...a);
       if (name === 'toll') for (const [ratio, gain, length] of [[.5, .16, 5], [1, .14, 3.4], [1.2, .1, 2.6], [1.5, .06, 2], [2, .08, 1.6], [2.67, .04, .9]]) tone(nave?.voice.dry || soundBus, 57 + 12 * Math.log2(ratio), t, length, gain);
       if (name === 'organ') for (const [i, d] of [0, 7, 12].entries()) { nave || room(); held(nave.music.dry, [36, 43, 48, 55, 60][step] + d, t, .9 - i * .05, .06); }
+      if (name === 'thump') { s(36, t, .16, .3, 'sine', 28); s(34, t + .17, .2, .22, 'sine', 26); }
       if (name === 'move') s(79, t, .06, .06, 'triangle');
       if (name === 'select') { s(72, t, .12, .12, 'triangle'); s(79, t + .07, .2, .12, 'triangle'); }
       if (name === 'light') [76, 79, 84].forEach((n, i) => s(n, t + i * .06, .5, .1));
