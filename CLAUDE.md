@@ -36,7 +36,9 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 | figure, deer | 3D people (hats, coats, extras) and reindeer, built with solid |
 | props | big buildings, fences, carts |
 | train | `POSTS` (the four mail signs), `layRails`, `Train` (night train, its timetable), Dot, station furniture and buildings |
-| audio | synth music and effects |
+| church | the church outside and in: art, churchyard and pew props, `Church` (walls, arches, beams, seats) |
+| audio | synth music and effects; `HYMNS`, organ, choir and spoken voices (`Sound.place sing chant`) |
+| service | `CONGREGATION` and their looks, `Service`: the loop of prayers and hymns, captions, poses |
 | life, surprises | start-screen village loop; its random big moments |
 | world | areas, `PLACES`, `REGIONS`, collision, paths (`World.route`) |
 | view | the camera: `View.shoot`, `X(x,y)`, `Y(y,height)`, `s(y)` scale, `ground()` screen to world, `plane()` flat picture at any height |
@@ -50,4 +52,6 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 - New mini-game: an object with `start draw(time) update(dt) key(e) controls()`, added to `SHOWS` in game.js and index.html, opened from `things()`, paid through a `finish...` function.
 - New place: add to `PLACES`. New area: `REGIONS` + the area table in world.js.
 - 3D scenes: position with `View`, model with `Solid`, cache the sprites, sort by `y`, then paint.
-- localStorage: `snowbell-save`, `-settings`, `-surprises`, `-songs`.
+- Light: areas push `{x,y,up,r,level(levels),hue}` to `lights`; game.js cuts them out of the night and warms the ground. A prop's `use` can have `light glows flames bulbs`.
+- An area with `indoors: true` gets walls instead of forest, no snow, and the church camera.
+- localStorage: `snowbell-save`, `-settings`, `-surprises`, `-songs`, `-hymns`.

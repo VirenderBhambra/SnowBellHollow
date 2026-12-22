@@ -11,6 +11,8 @@ const PLACES = [   // spot = where you stand when you visit
   { id: 'stall', area: 'hollow', name: 'Cocoa stall', icon: 'stall', spot: [298, 368], about: 'Clove could use a hand behind the counter.' },
   { id: 'clothes', area: 'hollow', name: 'Clothes stall', icon: 'stall', spot: [372, 430], about: 'Hats, coats and very silly slippers.' },
   { id: 'pond', area: 'hollow', name: 'Mirror pond', icon: 'pond', spot: [596, 388], about: 'Frozen solid, and very slippery.' },
+  { id: 'church', area: 'hollow', name: 'Snowbell Church', icon: 'tower', spot: [789, 266], about: 'The door is never locked. The bells are never on time.' },
+  { id: 'orchard', area: 'hollow', name: 'Lantern orchard', icon: 'glade', spot: [806, 336], about: 'No apples in winter, so they grow lanterns.' },
   { id: 'camp', area: 'woods', name: 'Ranger camp', icon: 'camp', spot: [252, 330], about: 'Rowan keeps the fire going all winter.' },
   { id: 'sledrun', area: 'woods', name: 'Sled run', icon: 'sled', spot: [452, 148], about: 'The longest hill in the valley.' },
   { id: 'spring', area: 'woods', name: 'Icicle spring', icon: 'pond', spot: [526, 338], about: 'A stream that froze in the middle of a splash.' },
@@ -24,16 +26,23 @@ const PLACES = [   // spot = where you stand when you visit
   { id: 'depot', area: 'station', name: 'Ticket hall', icon: 'cabin', spot: [258, 294], about: 'Warm stove, cold tea, very old sandwiches.' },
   { id: 'signal', area: 'station', name: 'Signal box', icon: 'tower', spot: [604, 356], about: 'Every wagon in the valley is steered from up there.' },
   { id: 'turntable', area: 'station', name: 'The turntable', icon: 'glade', spot: [206, 438], about: 'Dot lives here. She likes going round.' },
+  { id: 'chancel', area: 'church', name: 'The altar', icon: 'bell', spot: [224, 204], about: 'Candles, coloured glass and a very good echo.' },
+  { id: 'pews', area: 'church', name: 'The pews', icon: 'cabin', spot: [224, 278], about: 'Sit where you like. Not there, that is Mr. Thistle\'s spot.' },
+  { id: 'votives', area: 'church', name: 'Candle stand', icon: 'lantern', spot: [98, 246], about: 'Light one for somebody.' },
+  { id: 'crib', area: 'church', name: 'The crib', icon: 'glade', spot: [348, 230], about: 'Carved by hand. The third sheep is new.' },
   { id: 'nook', area: 'caves', name: "Nutmeg's nook", icon: 'bell', spot: [606, 266], about: 'Hidden behind the crystal wall. Somebody has been napping here.' },
 ];
 // at = place on the valley map (0 to 1), exit = where its trail leaves the village, opens = the story step that clears it
 const REGIONS = [
   { id: 'hollow', name: 'Snowbell Hollow', at: [.5, .52], opens: 0, about: 'Home. The lights of the village can be seen from every trail.' },
   { id: 'woods', name: 'Frostpine Woods', at: [.33, .15], opens: 6, exit: [400, 98], sign: [426, 118], about: 'Tall pines, fresh tracks and the longest sled run in the valley.' },
-  { id: 'caves', name: 'Crystal Caves', at: [.86, .3], opens: 12, exit: [706, 304], sign: [684, 288], about: 'Something glitters deep inside the mountain.' },
+  { id: 'caves', name: 'Crystal Caves', at: [.86, .3], opens: 12, exit: [898, 304], sign: [872, 290], about: 'Something glitters deep inside the mountain.' },
   { id: 'station', name: 'Snowbell Station', at: [.6, .87], opens: 18, exit: [390, 506], sign: [418, 486], about: 'The night train stops here.' },
   { id: 'lake', name: 'Silver Lake', at: [.13, .62], exit: [62, 294], sign: [86, 278], about: 'Wide, quiet and full of stars.' },
 ];
+
+// The church belongs to the village, so on the map of the valley you are still in the Hollow.
+const regionOf = area => REGIONS.find(r => r.id === area) || REGIONS[0], areaName = area => area === 'church' ? 'Snowbell Church' : regionOf(area).name;
 
 const World = (() => {
   const CELL = 4, TREE_AT = [396, 290], LAMPS = [[232, 350], [178, 250], [324, 256], [534, 238], [662, 258], [536, 386]], TRACKS = [[214, 338], [152, 346], [106, 286], [98, 214], [118, 172]];
@@ -68,20 +77,22 @@ const World = (() => {
      appear when you come back. houses: [id, building, x, base, the lamp that lights it]. */
   const AREAS = {
     hollow: {
-      WIDTH: 768, HEIGHT: 560, start: [152, 402], water: (x, y) => ellipse(x, y, [592, 422, 72, 32]), square: [396, 298, 88, 42], cobbled: true,
-      paths: [[[400, 0], [400, 130], [452, 186], [452, 270]], [[470, 298], [560, 304], [768, 304]], [[392, 330], [386, 420], [392, 560]], [[320, 298], [200, 296], [0, 296]],
+      WIDTH: 960, HEIGHT: 560, start: [152, 402], bounds: (x, y) => x < 704 + Math.sin(y * .05) * 7 || (y > 204 + Math.sin(x * .07) * 5 && y < 402 + Math.sin(x * .05) * 6), water: (x, y) => ellipse(x, y, [592, 422, 72, 32]), square: [396, 298, 88, 42], cobbled: true,
+      paths: [[[400, 0], [400, 130], [452, 186], [452, 270]], [[470, 298], [560, 304], [960, 304]], [[789, 304], [789, 240]], [[806, 304], [806, 384]], [[392, 330], [386, 420], [392, 560]], [[320, 298], [200, 296], [0, 296]],
         [[152, 394], [214, 396], [214, 340], [208, 298]], [[232, 226], [236, 296]], [[339, 212], [346, 276]], [[497, 220], [474, 274]], [[604, 234], [602, 304]], [[298, 366], [344, 326]], [[600, 304], [596, 392]], [[396, 356], [480, 382]]],
-      exits: { woods: { at: [400, 98], dir: [0, -1], arrive: [400, 134] }, caves: { at: [690, 304], dir: [1, 0], arrive: [664, 304] }, station: { at: [390, 500], dir: [0, 1], arrive: [391, 468] } },
-      houses: [['workshop', 184, 226, 1], ['post', 304, 208, 2], ['tower', 474, 214, 3], ['granny', 562, 228, 4], ['stall', 268, 356, null], ['home', 112, 390, 0]],
-      pines: [[96, 150], [124, 164], [152, 146], [176, 158], [292, 138], [318, 128], [346, 142], [536, 150], [562, 136], [592, 154], [624, 140], [654, 160], [682, 190], [672, 212], [90, 334], [88, 364], [700, 356], [690, 392], [686, 440], [694, 476], [660, 490], [628, 494], [556, 490], [262, 494], [322, 492], [340, 470]],
-      bushes: [[186, 238], [276, 236], [366, 220], [466, 222], [526, 222], [556, 238], [650, 238], [106, 398], [198, 386], [250, 372], [512, 330], [524, 334], [566, 340], [660, 402], [418, 134], [380, 118], [530, 172], [440, 160], [92, 312], [128, 312], [540, 470], [410, 480]],
+      exits: { woods: { at: [400, 98], dir: [0, -1], arrive: [400, 134] }, caves: { at: [882, 304], dir: [1, 0], arrive: [856, 304] }, church: { at: [789, 243], dir: [0, -1], arrive: [789, 264] }, station: { at: [390, 500], dir: [0, 1], arrive: [391, 468] } },
+      houses: [['workshop', 184, 226, 1], ['post', 304, 208, 2], ['tower', 474, 214, 3], ['granny', 562, 228, 4], ['stall', 268, 356, null], ['home', 112, 390, 0], ['belfry', 702, 244, null], ['church', 740, 241, null]],
+      pines: [[96, 150], [124, 164], [152, 146], [176, 158], [292, 138], [318, 128], [346, 142], [536, 150], [562, 136], [592, 154], [624, 140], [654, 160], [682, 190], [672, 212], [90, 334], [88, 364], [700, 356], [690, 392], [686, 440], [694, 476], [660, 490], [628, 494], [556, 490], [262, 494], [322, 492], [340, 470], [716, 208], [858, 222], [884, 236], [906, 252], [926, 266], [912, 280], [930, 290], [914, 326], [934, 340], [724, 396], [756, 402], [838, 402], [872, 396], [892, 372]],
+      bushes: [[186, 238], [276, 236], [366, 220], [466, 222], [526, 222], [556, 238], [650, 238], [106, 398], [198, 386], [250, 372], [512, 330], [524, 334], [566, 340], [660, 402], [418, 134], [380, 118], [530, 172], [440, 160], [92, 312], [128, 312], [540, 470], [410, 480], [734, 256], [752, 252], [826, 252], [844, 250], [896, 330], [716, 324], [780, 400], [724, 284]],
       props: [
+        ...[723, 749, 829, 855].map(x => ['stonewall', x, 290]), ['lych', 789, 290], ...[772, 807].flatMap(x => [['yardlamp', x, 256], ['yardlamp', x, 278]]), ['nativity', 868, 266], ['bench', 736, 274],                    // the churchyard
+        ...[[738, 344], [770, 350], [842, 348], [740, 378], [774, 384], [842, 382]].map(([x, y], i) => ['appletree', x, y, i % 3]), ['bench', 872, 344], ['snowangel', 872, 366], ['birdtable', 716, 362], ...[734, 752, 770, 842, 860, 878].map(x => ['picket', x, 322]),
         ['picket', 100, 418], ['picket', 118, 418], ['picket', 136, 418], ['picket', 172, 418], ['picket', 190, 418], ['picket', 208, 418], ['mailbox', 204, 384], ['woodpile', 92, 396], ['sledge', 118, 408],                       // home
         ...[96, 113, 130, 181, 198, 215].map(x => ['fenceH', x, 440]), ...[464, 486].flatMap((y, r) => [98, 116, 134, 178, 196, 214].map((x, i) => ['sapling', x, y, r * 5 + i])), ['cart', 156, 446],                       // the tree farm
         ...[92, 109, 126, 143, 157].flatMap(x => [['fenceH', x, 188], ['fenceH', x, 268]]), ...[202, 217, 232, 247, 262].flatMap(y => [['fenceV', 82, y], ['fenceV', 166, y]]), ['trough', 118, 206], ['hay', 144, 214],     // the sheep
         ['nutcracker', 204, 236], ['nutcracker', 260, 236], ['crates', 294, 212], ['gifts', 290, 232], ['postbox', 372, 214], ['sacks', 316, 218], ['board', 298, 284],                                                              // workshop and post office
         ['market', 344, 388, 0], ['market', 430, 392, 1], ['market', 344, 424, 3], ['barrels', 250, 354], ['crates', 316, 398], ['bench', 340, 322], ['bench', 448, 330], ['well', 512, 288],                                         // around the square
-        ['gazebo', 486, 370], ['cane', 588, 254], ['cane', 614, 254], ['picket', 574, 256], ['picket', 630, 256], ['picket', 648, 256], ['birdtable', 552, 262], ['woodpile', 662, 234], ['bench', 548, 224],                         // bandstand, tower and Fern's garden
+        ['festoon', 396, 354], ['festoon', 508, 326], ['festoon', 658, 324], ['gazebo', 486, 370], ['cane', 588, 254], ['cane', 614, 254], ['picket', 574, 256], ['picket', 630, 256], ['picket', 648, 256], ['birdtable', 552, 262], ['woodpile', 662, 234], ['bench', 548, 224],                         // bandstand, tower and Fern's garden
         ['dock', 572, 396], ['hole', 610, 428], ['bench', 634, 386], ['reeds', 524, 444], ['reeds', 662, 436], ['reeds', 634, 456], ['sledge', 660, 376], ['barrels', 514, 396],                                                    // the pond
         ['fort', 446, 448], ['fort', 502, 448], ['flag', 474, 438], ['balls', 474, 450], ['bench', 276, 466], ['bench', 326, 458], ['woodpile', 268, 442], ['axe', 296, 432], ['balls', 566, 346], ['hay', 676, 344], ['trough', 650, 352]],
       furnish: furnishHollow,
@@ -92,7 +103,7 @@ const World = (() => {
       paths: [[[352, 512], [350, 380], [270, 330], [250, 300]], [[250, 300], [350, 230], [430, 200], [452, 130]], [[350, 380], [460, 372], [528, 336]], [[460, 372], [600, 400], [650, 428]], [[198, 272], [240, 296]]],
       exits: { hollow: { at: [352, 450], dir: [0, 1], arrive: [352, 420] } },
       houses: [['ranger', 160, 262, null]],
-      props: [['woodpile', 148, 268], ['axe', 144, 288], ['crates', 252, 262], ['sledge', 262, 278], ['barrels', 244, 274], ['tent', 304, 286], ['arch', 444, 176], ['sledge', 500, 140], ['barrels', 408, 140], ['bench', 416, 172], ['flag', 512, 126],
+      props: [...[[334, 404], [300, 340], [312, 262], [372, 206], [414, 220], [418, 386], [504, 340], [560, 398], [636, 414], [170, 288]].map(p => ['traillamp', ...p]), ['woodpile', 148, 268], ['axe', 144, 288], ['crates', 252, 262], ['sledge', 262, 278], ['barrels', 244, 274], ['tent', 304, 286], ['arch', 444, 176], ['sledge', 500, 140], ['barrels', 408, 140], ['bench', 416, 172], ['flag', 512, 126],
         ['icefall', 556, 278], ['bench', 520, 346], ['reeds', 612, 330], ['hole', 556, 304], ['bridge', 603, 401], ['tent', 656, 410], ['hay', 640, 446], ['stones', 124, 172], ['shrooms', 90, 196, 0], ['shrooms', 158, 186, 1], ['fallen', 300, 366], ['stump', 416, 354], ['fallen', 486, 420], ['stump', 330, 246],
         ['birch', 382, 330, 1], ['birch', 400, 318, 2], ['birch', 424, 330, 3], ['birch', 188, 398, 4], ['birch', 212, 412, 5], ['birch', 236, 396, 6], ['birch', 620, 200, 7], ['birch', 644, 188, 8], ['stump', 200, 380], ['fallen', 250, 170], ['stump', 330, 430]],
       pines: [], bushes: [[276, 340], [300, 334], [420, 150], [494, 150], [502, 268], [246, 246], [330, 432], [90, 140], [150, 136]],
@@ -110,7 +121,7 @@ const World = (() => {
       paths: [[[0, 284], [140, 288], [240, 282], [292, 236]], [[158, 262], [180, 186], [200, 142]], [[292, 236], [250, 172], [212, 142]], [[292, 236], [404, 232], [450, 172], [500, 142]], [[404, 232], [428, 330], [510, 380]], [[410, 246], [510, 258], [600, 258]]],
       exits: { hollow: { at: [40, 284], dir: [-1, 0], arrive: [92, 286] } },
       houses: [], pines: [], bushes: [], furnish: furnishCaves,
-      props: [['timber', 178, 212], ['timber', 446, 196], ['picks', 120, 316], ['crates', 176, 312], ['barrels', 92, 312], ['shrooms', 270, 318, 0], ['shrooms', 420, 300, 1], ['shrooms', 160, 158, 0], ['shrooms', 548, 162, 1], ['shrooms', 480, 392, 0], ['shrooms', 580, 268, 1], ['picks', 556, 400], ['shrooms', 330, 330, 1], ['crates', 466, 154]],
+      props: [...[[226, 266], [336, 208], [146, 226], [412, 252], [556, 242], [478, 338], [250, 200], [120, 262]].map(p => ['minelamp', ...p]), ['timber', 178, 212], ['timber', 446, 196], ['picks', 120, 316], ['crates', 176, 312], ['barrels', 92, 312], ['shrooms', 270, 318, 0], ['shrooms', 420, 300, 1], ['shrooms', 160, 158, 0], ['shrooms', 548, 162, 1], ['shrooms', 480, 392, 0], ['shrooms', 580, 268, 1], ['picks', 556, 400], ['shrooms', 330, 330, 1], ['crates', 466, 154]],
     },
     station: {
       WIDTH: 768, HEIGHT: 556, start: [384, 138], water: () => 9, square: [326, 326, 62, 27], cobbled: true, deck: [408, 206, 304, 40],
@@ -126,8 +137,15 @@ const World = (() => {
       furnish: furnishStation,
     },
   };
+  AREAS.church = {                                       // inside; its walls, floor and furniture are in church.js
+    WIDTH: 448, HEIGHT: 400, start: [224, 312], water: () => 9, square: [224, -999, 1, 1], floor: 'stone', indoors: true, ink: { forest: '#120c1c', face: '#120c1c', faceDark: '#120c1c', rim: '#120c1c' },
+    shape: (x, y) => x > 68 && x < 380 && y > 126 && y < 340 ? 0 : 2, paths: [[[224, 316], [224, 190]]],
+    exits: { hollow: { at: [224, 335], dir: [0, 1], arrive: [224, 312] } }, houses: [], pines: [], bushes: [], furnish: Church.furnish,
+    props: [...Church.ROWS.flatMap(y => Church.PEWS.map((x, n) => ['pew', x, y, n])), ['altar', 224, 156], ['lectern', 264, 188], ['candlestand', 180, 162, 0], ['candlestand', 266, 162, 0], ['candlestand', 144, 200, 1], ['candlestand', 303, 200, 1], ['organ', 100, 166], ['votive', 98, 234],
+      ['stonefont', 98, 284], ['hymnboard', 156, 316], ['nativity', 348, 218, 1], ['stove', 364, 262], ['coats', 350, 320], ['giving', 268, 318], ...[[150, 184], [296, 184], [196, 180], [284, 164], [330, 316], [114, 318]].map(p => ['poinsettia', ...p])],
+  };
   let current;
-  function makeArea(id, { WIDTH, HEIGHT, start, water, square, paths, exits, houses: HOUSES, pines: LONE_PINES, bushes: BUSHES, props: PLACED = [], cobbled, furnish, shape, deck, floor = 'snow', ink: inks }) {
+  function makeArea(id, { WIDTH, HEIGHT, start, water, square, paths, exits, houses: HOUSES, pines: LONE_PINES, bushes: BUSHES, props: PLACED = [], cobbled, furnish, shape, deck, floor = 'snow', ink: inks, bounds, indoors }) {
   const COLS = WIDTH / CELL, ROWS = HEIGHT / CELL;
   const solid = new Uint8Array(COLS * ROWS);
   const edge = v => Math.sin(v * .045) * 7 + Math.sin(v * .021 + 2) * 6;
@@ -136,7 +154,7 @@ const World = (() => {
     if (!mask) { mask = new Uint8Array(WIDTH * HEIGHT); for (let j = 0; j < HEIGHT; j++) for (let i = 0; i < WIDTH; i++) mask[j * WIDTH + i] = shape(i, j) < 1; }
     return x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT && mask[Math.floor(y) * WIDTH + Math.floor(x)] === 1;
   };
-  const inside = shape ? carved : (x, y) => x > 62 + edge(y) && x < WIDTH - 62 + edge(y + 90) && y > 100 + edge(x) && y < HEIGHT - 52 + edge(x + 200);
+  const inside = shape ? carved : (x, y) => x > 62 + edge(y) && x < WIDTH - 62 + edge(y + 90) && y > 100 + edge(x) && y < HEIGHT - 52 + edge(x + 200) && (!bounds || bounds(x, y));
   const onIce = (x, y) => water(x, y) < .92;
   const pathDistance = (x, y) => Math.min(Math.max(0, Math.hypot((x - square[0]) / square[2], (y - square[1]) / square[3]) - 1) * 40, lineDistance(paths, x, y), deck ? Math.hypot(Math.max(deck[0] - x, 0, x - deck[0] - deck[2]), Math.max(deck[1] - y, 0, y - deck[1] - deck[3])) : 1e9);
   const kind = (x, y) => shape && !inside(x, y) ? 'forest' : pathDistance(x, y) < 7 ? 'path' : !inside(x, y) ? 'forest' : onIce(x, y) ? 'ice' : floor;
@@ -170,7 +188,7 @@ const World = (() => {
     return c;
   }
 
-  const lights = [];                                     // what shines in a dark place: { x, y, r, level(levels) }
+  const eyes = [], lights = [];                                     // what shines in a dark place: { x, y, r, level(levels) }
   const objects = [], houses = {};                       // objects: { y: where it stands, x, top, w, h, draw(level, time) }
   const props = [];                                      // the furniture you can use
   const eachCell = (x, y, w, h, use) => { for (let r = Math.max(0, Math.floor(y / CELL)); r < ROWS && r * CELL < y + h; r++) for (let c = Math.max(0, Math.floor(x / CELL)); c < COLS && c * CELL < x + w; c++) { const cx = c * CELL + 2, cy = r * CELL + 2; if (cx >= x && cx <= x + w && cy >= y && cy <= y + h) use(r * COLS + c, cx, cy); } };
@@ -211,11 +229,13 @@ const World = (() => {
     for (const [x, y] of BUSHES) { still(x - 8, y - 11, 17, 14, y, p => bush(p, x, y)); block(x - 5, y - 5, 10, 6); }
     for (const [id, x, base, lamp] of HOUSES) {
       const d = HOMES[id];
-      const lights = still(x - 12, base - d.h - 16, d.w + 24, d.h + 24, base, p => { return d.draw(p, x, base); });
-      const house = houses[id] = { ...lights, x, y: base - d.h, w: d.w, h: d.h, base }, o = objects[objects.length - 1];
+      const front = still(x - 12, base - d.h - 16, d.w + 24, d.h + 24, base, p => { return d.draw(p, x, base); });
+      const house = houses[id] = { ...front, x, y: base - d.h, w: d.w, h: d.h, base }, o = objects[objects.length - 1];
       o.artX = o.x; o.artTop = o.top; house.art = o;
       o.house = house; o.level = levels => lamp === null ? 1 : levels[lamp];
-      house.deep = Math.min(30, Math.round(d.h * .36)); o.cover = [x, base - d.h - (lights.shape && !lights.shape.hip ? house.deep : 0), d.w]; o.top -= 36; o.h += 60; o.x -= 26; o.w += 52;                                                 // room for smoke and glow
+      house.deep = d.deep || Math.min(30, Math.round(d.h * .36)); o.cover = [x, base - d.h - (front.shape && !front.shape.hip ? house.deep : 0), d.w]; o.top -= 36; o.h += 60; o.x -= 26; o.w += 52;                                                 // room for smoke and glow
+      lights.push({ x: x + (d.w >> 1), y: base, up: d.h * .3 | 0, r: Math.round(d.w * .8), level: o.level });                      // its windows, for the night around it
+      if (house.glass) lights.push({ x: x + (d.w >> 1), y: base, up: d.h * .62 | 0, r: Math.round(d.w * .55), level: o.level });
       block(x - 2, base - house.deep, d.w + 4, house.deep + 1);
     }
     for (const [kind, x, y, n = 0] of PLACED) {
@@ -223,14 +243,26 @@ const World = (() => {
       if (use.flat) paint(ground.getContext('2d'), x, y, n);
       else still(x - half - 3, y - high - 3, half * 2 + 7, high + down + 3, y, p => paint(p, x, y, n));
       if (DEEP[kind]) Object.assign(objects[objects.length - 1], { deep: DEEP[kind], open: kind === 'market' && [15, 16] });
-      if (use.bulbs) { const o = objects[objects.length - 1], bulbs = use.bulbs([x, y]); o.still = false; o.draw = () => { g.drawImage(o.art, o.x, o.top); bulbs.forEach(([a, c], i) => { rect(g, a, c, 2, 2, BULBS[i % 4]); glow(g, a, c, 6, BULBS[i % 4], .35); }); glow(g, x, y - 14, 34, '#d9772e', .3, .6); }; }
+      if (use.bulbs) { const o = objects[objects.length - 1], bulbs = use.bulbs([x, y]); o.still = false; o.draw = levels => {                               // dark until the big tree is lit
+        const v = id === 'hollow' ? levels[LAMPS.length] : 1; g.drawImage(o.art, o.x, o.top); bulbs.forEach(([a, c], i) => { rect(g, a, c, 2, 2, v > i / bulbs.length ? BULBS[i % 4] : '#3a4470'); if (v > 0) glow(g, a, c, 6, BULBS[i % 4], .35 * v); }); if (v > 0) glow(g, x, y - 14, 34, '#d9772e', .3 * v, .6);
+      }; }
       if (solidBox) block(x + solidBox[0], y - solidBox[1], solidBox[2], solidBox[3]);
       if (use.solid2) block(x + use.solid2[0], y - use.solid2[1], use.solid2[2], use.solid2[3]);
-      if (use.light) lights.push({ x: x + use.light[0], y: y + use.light[1], r: use.light[2], level: () => .85, hue: use.light[3] });
+      if (use.light) { const [dx, dy, r, hue] = typeof use.light === 'function' ? use.light(n) : use.light; lights.push({ x: x + dx, y, up: -dy, r, level: id === 'hollow' && !['lych', 'yardlamp', 'nativity', 'appletree'].includes(kind) ? levels => .9 * levels[LAMPS.length] : () => .85, hue }); }
+      if (use.flames || use.glows || use.votive) {       // what burns is painted afresh each frame
+        const o = objects[objects.length - 1], wicks = use.flames?.(n); o.still = false;
+        o.draw = (_, time) => { g.drawImage(o.art, o.x, o.top); use.glows?.forEach(([dx, dy, r, c, a]) => glow(g, x + dx, y + dy, r, c, a)); wicks?.forEach(([dx, dy], i) => flame(x + dx, y + dy, time, i + x)); if (use.votive) Church.votives(x, y, time); };
+      }
       if (use.label) props.push({ kind, x, y, n, use, box: [x - half - 1, y - high - 1, half * 2 + 3, high + down], paint });
     }
     furnish({ PLACED, cg: ground.getContext('2d'), objects, block, still, plant, inside, pathDistance, water, signpost, drift, canvasOf, setBlock, lights });
-    if (!shape) { litter(); castShadows(); }
+    if (!shape) {
+      litter(); castShadows();
+      for (let i = 0; i < 700 && eyes.length < 26; i++) {  // somebody is watching from between the trees
+        const x = noise(i, 131) * WIDTH, y = 70 + noise(i, 132) * (HEIGHT - 120);
+        if (!inside(x, y) && inside(x, y + 26) && !eyes.some(e => Math.hypot(e[0] - x, e[1] - y) < 60)) eyes.push([Math.round(x), Math.round(y) + 9]);
+      }
+    }
     objects.sort((a, b) => a.y - b.y);
   }
   function litter() {                                    // small things on open snow: grass tips, twigs, mounds, bird tracks
@@ -294,18 +326,20 @@ const World = (() => {
     return points;
   }
 
-  return { props, id, WIDTH, HEIGHT, start, exits, houses, build, kind, onIce, free, clear, route, objects, lights, get ground() { return ground; } };
+  return { eyes, props, id, WIDTH, HEIGHT, start, roofed: !!shape, indoors: !!indoors, exits, houses, build, kind, onIce, free, clear, route, objects, lights, get ground() { return ground; } };
   }
 
   /* ---------- what makes each area its own ---------- */
-  function lampPost({ objects, block, canvasOf }, [x, b], level) {
+  function lampPost({ objects, block, canvasOf, lights }, [x, b], level) {
+    lights.push({ x, y: b, up: 26, r: 70, level });
     const art = canvasOf(16, 56), p = art.getContext('2d'); p.translate(8 - x, 54 - b); streetLamp(p, x, b);
     objects.push({ y: b, x: x - 34, top: b - 70, w: 68, h: 90, art, artX: x - 8, artTop: b - 54, draw: levels => { g.drawImage(art, x - 8, b - 54); streetLit([x, b], level(levels)); } });
     block(x - 3, b - 4, 7, 5);
   }
   const drifts = {};                                     // the snow across each trail out of the village
-  function furnishHollow({ objects, block, still, signpost, drift, canvasOf, setBlock }) {
-    LAMPS.forEach((spot, i) => lampPost({ objects, block, canvasOf }, spot, levels => levels[i]));
+  function furnishHollow({ objects, block, still, signpost, drift, canvasOf, setBlock, lights }) {
+    lights.push({ x: TREE_AT[0], y: TREE_AT[1] + 4, up: 44, r: 118, level: levels => levels[LAMPS.length] }, { x: 300, y: 462, up: 8, r: 78, level: () => 1 });
+    LAMPS.forEach((spot, i) => lampPost({ objects, block, canvasOf, lights }, spot, levels => levels[i]));
     const [tx, tb] = TREE_AT, tall = 122, art = canvasOf(100, tall + 2), treeLights = bigTree(art.getContext('2d'), 50, tall, tall, 43, 8);
     objects.push({ y: tb, x: tx - 60, top: tb - tall - 25, w: 120, h: tall + 60, art, artX: tx - 50, artTop: tb - tall, cover: [tx - 30, tb - tall, 60], draw: (levels, time) => {
       const level = levels[LAMPS.length];
@@ -326,7 +360,8 @@ const World = (() => {
       still(sx - 10, sy - 20, 22, 24, sy, p => signpost(p, sx, sy)); block(sx - 4, sy - 4, 8, 5);
     }
   }
-  function furnishWoods({ PLACED, cg, objects, block, still, plant, inside, pathDistance, water, signpost }) {
+  function furnishWoods({ PLACED, cg, objects, block, still, plant, inside, pathDistance, water, signpost, lights }) {
+    lights.push({ x: 232, y: 316, up: 8, r: 92, level: () => 1 });
     const clearings = [[232, 296, 60], [466, 132, 52], [122, 160, 48], [198, 240, 66], ...PLACED.map(([, x, y]) => [x, y, 27])];
     for (let row = 0, y = 104; y < 470; row++, y += 22) for (let x = 60 + row % 2 * 16; x < 650; x += 32) {
       const px = x + noise(x, y) * 12, py = y + noise(y, x) * 8;
@@ -413,7 +448,7 @@ const World = (() => {
 
   const areas = Object.fromEntries(Object.entries(AREAS).map(([id, def]) => [id, makeArea(id, def)]));
   // World is whichever area you are in, plus the ways between them.
-  return Object.assign(Object.create(null, Object.fromEntries(['id', 'WIDTH', 'HEIGHT', 'start', 'exits', 'houses', 'kind', 'onIce', 'free', 'clear', 'route', 'objects', 'props', 'lights', 'ground'].map(k => [k, { get: () => current[k] }]))), {
+  return Object.assign(Object.create(null, Object.fromEntries(['id', 'eyes', 'roofed', 'indoors', 'WIDTH', 'HEIGHT', 'start', 'exits', 'houses', 'kind', 'onIce', 'free', 'clear', 'route', 'objects', 'props', 'lights', 'ground'].map(k => [k, { get: () => current[k] }]))), {
     TREE_AT, LAMPS, GEMS, TABLE, crossing, HOME: AREAS.hollow.start, PRINTS, drifts, has: id => id in areas, arrival: (id, from) => areas[id].exits[from]?.arrive || areas[id].start,
     enter(id) { current = areas[id]; current.build(); },
   });

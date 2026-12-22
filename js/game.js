@@ -2,11 +2,11 @@
 // Playing in the village: you, your cat, the villagers, the first story and the saved game.
 const Game = (() => {
   const SAVE_KEY = 'snowbell-save', WALK = 62, RUN = 106, REACH = 20, LAMP_COUNT = World.LAMPS.length;
-  const FRESH = { area: 'hollow', x: World.HOME[0], y: World.HOME[1], bells: 0, quest: 0, lamps: Array(LAMP_COUNT).fill(false), seen: ['home'], best: 0, sledFar: 0, mailBest: 0, gems: World.GEMS.map(() => false), closet: [], wear: Wardrobe.START, trim: null };
+  const FRESH = { area: 'hollow', x: World.HOME[0], y: World.HOME[1], bells: 0, quest: 0, lamps: Array(LAMP_COUNT).fill(false), seen: ['home'], best: 0, sledFar: 0, mailBest: 0, gems: World.GEMS.map(() => false), closet: [], wear: Wardrobe.START, trim: null, candles: 3 };
 
   /* ---------- the story so far ---------- */
   // Each step: what to do, where the arrow points, how far above that spot it floats, and which area it is in.
-  const STALL = [298, 360], SHOP = [232, 230], FORT = [474, 450], HEAP = [566, 346], DRIFT = [700, 304], SOUTH = [390, 484], WAGON = [632, 452];
+  const STALL = [298, 360], SHOP = [232, 230], FORT = [474, 450], HEAP = [566, 346], DRIFT = [892, 304], SOUTH = [390, 484], WAGON = [632, 452];
   const QUESTS = [
     { goal: () => 'Find Wick by the big tree', at: () => spotOf('wick') },
     { goal: () => `Light the lamps: ${lampsLit()} of ${LAMP_COUNT}`, tall: 56, at: () => { const dark = World.LAMPS.filter((_, i) => !state.lamps[i]); return dark.sort((a, b) => far(a) - far(b))[0]; } },
@@ -98,8 +98,8 @@ const Game = (() => {
       const gems = World.GEMS.map((_, i) => s.quest > 13 || (s.quest === 13 && s.gems?.[i] === true));      // older saves have no crystals
       if (!Array.isArray(s.lamps) || s.lamps.length !== LAMP_COUNT || !Array.isArray(s.seen)) return null;
       // Older saves know nothing of areas, coats or long rides.
-      const area = World.has(s.area) && s.quest >= (REGIONS.find(r => r.id === s.area).opens ?? Infinity) ? s.area : 'hollow';
-      return { area, trim: Trim.check(s.trim), sledFar: whole(s.sledFar) ? s.sledFar : 0, mailBest: whole(s.mailBest) ? s.mailBest : 0, ...Wardrobe.check(s), gems, x: s.x, y: s.y, bells: s.bells, best: s.best, quest: s.quest, lamps: s.lamps.map(v => v === true), seen: PLACES.map(p => p.id).filter(id => s.seen.includes(id)) };
+      const area = World.has(s.area) && s.quest >= (regionOf(s.area).opens ?? Infinity) ? s.area : 'hollow';
+      return { area, candles: whole(s.candles) && s.candles < 13 ? s.candles : 3, trim: Trim.check(s.trim), sledFar: whole(s.sledFar) ? s.sledFar : 0, mailBest: whole(s.mailBest) ? s.mailBest : 0, ...Wardrobe.check(s), gems, x: s.x, y: s.y, bells: s.bells, best: s.best, quest: s.quest, lamps: s.lamps.map(v => v === true), seen: PLACES.map(p => p.id).filter(id => s.seen.includes(id)) };
     } catch { return null; }                             // no save, or not one of ours
   }
   function save() {
@@ -123,7 +123,7 @@ const Game = (() => {
     save();
   }
   function arrive(area, spot) {                         // step into an area; everything that lives there wakes up
-    World.enter(area); state.area = area; titles = []; arriveAt(REGIONS.find(r => r.id === area).name); sparks.length = 0; prints = []; fade = 1; guide = null; for (const p of World.PRINTS) p.lit = 0;
+    World.enter(area); state.area = area; titles = []; arriveAt(areaName(area)); sparks.length = 0; prints = []; fade = 1; guide = null; for (const p of World.PRINTS) p.lit = 0;
     if (area === 'hollow') for (const r of REGIONS) World.drifts[r.id]?.set(isOpen(r));
     if (area === 'caves') World.drifts.wall.set(state.quest > 13);
     if (area === 'station') Train.reset();
@@ -133,8 +133,10 @@ const Game = (() => {
     fight = bubble = echo = plough = null; ball = area === 'hollow' && state.quest === 11 ? freshBall() : null;
     pet = { x: x - 12, y: y + 1, flip: false, moving: false, stride: 0 };
     const settled = v => v.camp && state.quest >= v.campFrom;                                     // found reindeer move to Rowan's camp
-    folk = VILLAGERS.filter(v => state.quest >= (v.from || 0) && ((settled(v) && v.campArea) || v.area || 'hollow') === area).map(v => { const home = settled(v) ? v.camp : v.home; return { ...v, home, x: home[0], y: home[1], wait: Math.random() * 4, to: null, view: 'down', stride: 0, flip: home[0] > World.WIDTH / 2 }; });
-    stop();
+    if (area !== 'church') Service.enter(false);
+    Church.candles = state.candles;
+    folk = [...VILLAGERS, ...CONGREGATION].filter(v => state.quest >= (v.from || 0) && ((settled(v) && v.campArea) || v.area || 'hollow') === area).map(v => { const home = settled(v) ? v.camp : v.home; return { ...v, home, x: home[0], y: home[1], wait: Math.random() * 4, to: null, view: 'down', stride: 0, flip: home[0] > World.WIDTH / 2 }; });
+    stop(); if (area === 'church') Service.enter(true);
   }
   function travel(area, from = state.area) {
     const onward = following;
@@ -142,7 +144,7 @@ const Game = (() => {
     open('village'); save();
     if (onward) follow();
   }
-  function leave() { save(); state = null; sparks.length = 0; open('title', 'continue'); }
+  function leave() { save(); Service.enter(false); state = null; sparks.length = 0; open('title', 'continue'); }
   function stop() { keys.clear(); following = false; route = []; goal = wish = held = null; if (me) me.vx = me.vy = me.speed = 0; }
 
   /* ---------- talking ---------- */
@@ -327,6 +329,7 @@ const Game = (() => {
   }
   function greet(f) {
     f.to = null; f.wait = 3; face(f, me.x - f.x, 0); f.happy = now + 1.4; face(me, f.x - me.x, (f.y - me.y) * .3);
+    if (f.fixed) { Sound.play('hello'); return chat(f.lines()[0], f); }
     if (f.animal) perform('crouch', .9); else perform('wave', .8);
     Sound.play({ dog: 'woof', deer: 'jingle', fox: 'pop', rabbit: 'pop', sheep: 'pop' }[f.animal] || 'hello');
     const lines = f.lines(), then = AFTER[f.id]?.[state.quest];
@@ -368,9 +371,26 @@ const Game = (() => {
   function finishEarly(earned) { state.bells += earned; save(); }
   const petCat = () => { pet.happy = now + 1.8; perform('crouch', 1, pet.x); Sound.play('meow'); };
   const USES = {                                         // props that do more than say something
-    sit(p) { stop(); me.seat = [p.x, p.y]; me.x = p.x; me.y = p.y + 4; me.trail = []; me.view = 'down'; Sound.play('tap'); },
+    sit(p) { stop(); me.pew = false; me.seat = [p.x, p.y]; me.x = p.x; me.y = p.y + 4; me.trail = []; me.view = 'down'; Sound.play('tap'); },
     flop(p) { splat(p.x, p.y - 12, 16); Sound.play('crunch'); perform('cheer', 1); chat('Fwump!', me); },
     fish(p) { perform('crouch', 1.2, p.x); Sound.play('pop'); chat(CATCHES[Math.floor(Math.random() * CATCHES.length)], me); },
+    pew(p) {                                             // slide in at the nearest free seat; the first tap of a key stands you up again
+      const free = Church.SEATS.filter(([x, y]) => y === p.y - 5 && Math.abs(x - p.x) < 40 && !folk.some(f => Math.hypot(f.x - x, f.y - y) < 8)).sort((a, b) => Math.abs(a[0] - me.x) - Math.abs(b[0] - me.x))[0];
+      if (!free) return chat('Full. Try the next row.', [p.x, p.y - 20]);
+      stop(); me.seat = free; me.pew = true; me.x = free[0]; me.y = p.y - 9; me.trail = []; me.view = 'up'; Sound.play('tap');
+    },
+    kneel(p) { me.view = 'up'; perform('pray', 3.2); Sound.play('light'); chat(any('You think of someone far away.', 'A quiet wish. It goes up with the candle smoke.', 'You ask for snow. Well. More snow.')[0], me); void p; },
+    votive(p) {
+      perform('reach', .8, p.x);
+      if (state.candles > 11) { Sound.play('chime', 8); return chat('Every candle is lit. Look at that.', [p.x, p.y - 30]); }
+      Church.candles = ++state.candles; Sound.play('light'); save(); chat(['For somebody far away.', 'For somebody you miss.', 'For the bear. Sleep well.', 'For whoever is out on the road.'][state.candles % 4], [p.x, p.y - 30]);
+    },
+    organ(p) { Sound.play('organ', p.key = ((p.key ?? -1) + 1) % 5); perform('reach', .5, p.x); chat(any('HOOOONK. Mr. Bellows winces.', 'That was a very low note. The pews agree.', 'One toot. He allows it.')[0], [p.x, p.y - 44]); },
+    give(p) {
+      if (!state.bells) return chat('Empty pockets. The box forgives you.', [p.x, p.y - 20]);
+      state.bells--; Sound.play('jingle'); save(); chat('Clink! For the roof. It is always the roof.', [p.x, p.y - 20]);
+    },
+    hymns() { const h = Service.hymn, half = Math.ceil(h.lines.length / 2), words = l => l.map(v => v.words).join(' '); tell('Hymn board', [`Tonight: "${h.title}"`, words(h.lines.slice(0, half)), words(h.lines.slice(half))]); },
     board(p) { const s = [state.best ? `Best cocoa shift: ${state.best} bells` : 'WANTED: cocoa server. Ask Clove', state.sledFar ? `Longest sled ride: ${state.sledFar} m` : 'LOST: one mitten. Left. Sad.', 'Do NOT feed the bear. He knows why.']; chat(s[p.read = ((p.read ?? -1) + 1) % 3], [p.x, p.y - 20]); },
     times(p) { chat(['22:00 North Pole. Delayed: reindeer on the line.', '22:30 The Moon. Bring a scarf.', '23:00 Bed. Always on time.'][p.read = ((p.read ?? -1) + 1) % 3], [p.x, p.y - 28]); },
   };
@@ -413,6 +433,12 @@ const Game = (() => {
       list.push(thing(objectAt(406, 134), [406, 136], 20, 'Read', () => chat('North: village. South: hot tea.', [406, 118])));
       return list;
     }
+    if (World.indoors) {
+      list.push(thing(objectAt(84, 322), [88, 326], 26, 'Ring', () => { perform('reach', .8, 84); Sound.play('toll'); Service.rang(); chat(any('BONG! Somewhere, a pigeon moves out.', 'BONG! Granny Fern sets her watch.', 'BONG! That was the big one.')[0], [84, 280]); }));
+      list.push({ at: [224, 328], y: 341, reach: 12, box: [0, 0, 0, 0], paint() {}, label: 'Go out', act: () => travel('hollow') });
+      return list;
+    }
+    list.push(thing(World.houses.church.art, [789, 252], 20, 'Enter', () => { Sound.play('tap'); travel('church'); }), thing(World.houses.belfry.art, [722, 250], 14, 'Look', () => chat('Two bells: Big Tom and Little Late.', [722, 200])));
     if (state.quest === 17 && !echo && !plough) list.push(thing(objectAt(390, 510), SOUTH, 26, 'Whistle', startEcho));
     World.LAMPS.forEach(([x, b], i) => { if (!state.lamps[i]) list.push(thing(objectAt(x, b), [x + 1, b + 1], 20, 'Light', () => lightLamp(i))); });
     const [tx, tb] = World.TREE_AT;
@@ -624,7 +650,7 @@ const Game = (() => {
     }
   }
   function wander(f, dt) {
-    f.moving = false;
+    f.moving = false; if (f.fixed) return;
     if (f.animal === 'deer') { f.yaw ??= f.flip ? 2.6 : .5; const a = (f.heading ?? f.yaw) - f.yaw; f.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 5); }
     if (settings.calm || now < cheerUntil) return;
     if (fight?.kids.some(k => k.f === f)) return;
@@ -652,6 +678,7 @@ const Game = (() => {
       for (let i = 0; i < 48; i++) { const a = i / 24 * Math.PI, v = i < 24 ? 75 : 40; sparks.push({ x, y, foot: tb, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.4, grav: 14, life: 1 + Math.random() * .7, c }); }
     }
     if (SHOWS[screen]) { SHOWS[screen].update(dt); return; }
+    Service.update(dt, announce);                        // it goes on while you look at the map or talk to someone
     if (screen !== 'village') return;
     if (news) { say(news); Sound.play('star'); news = ''; }
     walk(dt); findWay(); treadTracks();
@@ -661,7 +688,7 @@ const Game = (() => {
     if (state.area === 'station') { Train.update(dt, !(me.y > 168 && me.y < 210 && me.x > 356 && me.x < 414) && !(pet.y > 172 && pet.y < 206), state.quest > 21); if (state.quest === 20 && !settings.calm && now > (jingled || 0)) { jingled = now + 3.5; if (far(WAGON) < 220) { Sound.play('jingle'); splat(WAGON[0], WAGON[1] - 34, 5); } } }
     if (screen !== 'village') return;                    // walking up to something can open a conversation
     folk.forEach(f => wander(f, dt));
-    for (const [to, { at, dir }] of Object.entries(World.exits)) if (isOpen(REGIONS.find(r => r.id === to)) && Math.abs((me.x - at[0]) * dir[1] + (me.y - at[1]) * dir[0]) < 18 && (me.x - at[0]) * dir[0] + (me.y - at[1]) * dir[1] > -4) return travel(to);
+    for (const [to, { at, dir }] of Object.entries(World.exits)) if (isOpen(regionOf(to)) && Math.abs((me.x - at[0]) * dir[1] + (me.y - at[1]) * dir[0]) < 18 && (me.x - at[0]) * dir[0] + (me.y - at[1]) * dir[1] > -4) return travel(to);
     for (const p of PLACES) if (p.area === state.area && !state.seen.includes(p.id) && far(p.spot) < 36) { state.seen.push(p.id); arriveAt(p.name, 'New place'); Sound.play('star'); save(); }
     if (now - savedAt > 10 && me.moving) save();
   }
@@ -675,6 +702,10 @@ const Game = (() => {
     else if (f.animal === 'rabbit') { const air = f.moving ? Math.abs(Math.sin(f.stride * .3)) * 4 : 0; rabbit(p, x, Math.round(y - air - hop), f.flip, air > 1.5); }
     else if (f.animal === 'sheep') sheep(p, x, y - hop, { flip: f.flip, step });
     else if (f.animal) fourLegs(p, f.animal, x, y - hop, { flip: f.flip, step, wag: Math.sin(now * 12) > 0 });
+    else if (f.fixed) {                                   // at the service: they turn round only when you talk to them
+      const p0 = Service.pose(f, now, settings.calm), turn = now < (f.happy || 0); if (turn) f.heading = Math.atan2(me.y - f.y, me.x - f.x);
+      figure(p, x + (p0.sway || 0), y + (p0.down || 0), LOOKS[f.look], { yaw: turned(f, p0.view, f.flip, turn), pose: turn ? 'wave' : p0.pose, k: turn && !settings.calm ? Math.floor(now * 7) % 2 : p0.k || 0, blink: (now + f.home[1] + x) % 3.9 < .13, carry: turn ? '' : p0.carry || '', mouth: !!p0.sing && !turn });
+    }
     else {
       const singing = treeLitNow() && (f.id === 'holly' || f.id === 'noel') && !cheer, pose = cheer ? 'cheer' : f.moving ? 'walk' : now < (f.happy || 0) ? 'wave' : 'idle';
       const greets = !f.moving && !singing && !cheer && far([f.x, f.y]) < 40; if (greets) f.heading = Math.atan2(me.y - f.y, me.x - f.x);          // they turn to you when you come close
@@ -693,9 +724,10 @@ const Game = (() => {
   function drawMe() {
     if (me.pose && now > me.pose.until) me.pose = null;
     const x = Math.round(me.x), y = Math.round(me.y), cheer = now < cheerUntil && !me.moving, carry = state.area === 'caves' && !me.pose ? 'lantern' : '';
+    if (me.seat && me.pew) return figure(g, me.seat[0], me.seat[1] + Service.sink, LOOKS.player, { yaw: turned(me, 'up', false, false), pose: Service.mode === 'prayer' ? 'pray' : 'idle', carry: Service.mode === 'hymn' ? 'book' : '' });
     if (me.seat) return figure(g, me.seat[0], me.seat[1] - 2, LOOKS.player, { pose: 'sit', blink: now % 3.7 < .13 });
     footShadow(g, x, y);
-    if (me.pose) { const { name, from } = me.pose, view = ['wave', 'reach', 'cheer'].includes(name) ? me.view === 'up' ? 'up' : me.view : 'side'; return figure(g, x, y, LOOKS.player, { yaw: turned(me, view, me.flip, false), pose: name, k: Math.floor((now - from) * 8) % (name === 'throw' ? 3 : 4) }); }
+    if (me.pose) { const { name, from } = me.pose, view = ['wave', 'reach', 'cheer', 'pray'].includes(name) ? me.view === 'up' ? 'up' : me.view : 'side'; return figure(g, x, y, LOOKS.player, { yaw: turned(me, view, me.flip, false), pose: name, k: Math.floor((now - from) * 8) % (name === 'throw' ? 3 : 4) }); }
     if (cheer) return figure(g, x, y - (settings.calm ? 0 : Math.round(Math.abs(Math.sin(now * 7)) * 3)), LOOKS.player, { yaw: turned(me, 'down', false, false), pose: 'cheer', k: Math.floor(now * 7) % 2 });
     if (me.striding) return figure(g, x, y, LOOKS.player, { yaw: turned(me), pose: ball && now - (ball.pushed || 0) < .15 ? 'push' : me.quick ? 'run' : 'walk', k: Math.floor(me.stride) % 8, carry });
     const glance = idle > 5 && !settings.calm ? Math.floor(idle / 1.6) % 4 : 0;                                              // look around while waiting
@@ -706,7 +738,7 @@ const Game = (() => {
     const body = (id, who, box, draw) => ({ y: who.y, draw: () => View.stand(id, who.x, who.y, box, draw) });
     const seat = me.seat && { x: me.seat[0], y: me.seat[1] };
     const list = [body(me, seat || me, [-32, -50, 64, 60], drawMe), body(pet, pet, [-18, -36, 36, 42], () => { footShadow(g, Math.round(pet.x), Math.round(pet.y), 5); drawPet(g); if (now < (pet.happy || 0)) heart(g, Math.round(pet.x) - 2, Math.round(pet.y) - 20 - Math.round((1.8 - pet.happy + now) * 5)); })];
-    if (seat) list[0].y += 1;
+    if (seat && !me.pew) list[0].y += 1;
     for (const f of folk) {
       const kid = fight?.kids.find(k => k.f === f);
       if (kid) list.push(body(f, { x: f.x, y: 441 }, [-26, -62, 52, 66], () => drawKid(kid)));
@@ -721,6 +753,7 @@ const Game = (() => {
     View.look(me.x, me.y, World.WIDTH, World.HEIGHT);
     rect(g, 0, 0, W, H, '#17304f');
     View.drawGround();
+    if (World.indoors) Church.walls(); else pools();
     for (const p of prints) { g.globalAlpha = Math.min(1, (14 - (now - p.at)) / 6) * .8; View.dot(p.x, p.y, p.wide ? 2 : 1, 1, SNOW.deep); View.dot(p.x, p.y + 1, p.wide ? 2 : 1, 1, SNOW.hi); }
     g.globalAlpha = 1;
     if (state.area === 'woods') drawTracks();
@@ -732,6 +765,7 @@ const Game = (() => {
     for (const o of World.objects) {
       if (!View.sees(o)) continue;
       while (i < list.length && list[i].y < o.y) list[i++].draw();
+      if (o.overhead) { g.globalAlpha = Math.max(0, Math.min(1, 1 - (o.y - View.y - 8) / 30)); if (g.globalAlpha) View.object(o, levels, time); g.globalAlpha = 1; continue; }     // arches and chandeliers between you and the camera melt away
       const [left, high, wide] = o.cover || [o.x + 7, o.top, 26], hiding = (o.cover || o.seeThrough) && o.y > me.y && me.x > left - 3 && me.x < left + wide + 3 && high < me.y - 6;    // fade whatever you are standing behind
       if (hiding) g.globalAlpha = .5;
       View.object(o, levels, time);
@@ -743,9 +777,9 @@ const Game = (() => {
     drawSparks();
     aim(fight && hover ? 'aim' : pointed ? 'hand' : 'walk');
     if (state.area === 'caves') return drawGloom(time);
+    if (World.indoors) { drawNight('#160a1c', .62, levels, 40); Church.beams(time); return; }
     View.haze();
-    const dark = state.area === 'woods' || state.area === 'station' ? .14 : .3 * (1 - lampLevels.reduce((a, b) => a + b, 0) / lampLevels.length);              // the village brightens as you light it
-    if (dark > .01) { g.fillStyle = `rgba(6,9,36,${dark})`; g.fillRect(0, 0, W, H); }
+    drawNight('#070b2e', state.area === 'hollow' ? .62 - .1 * lampLevels.reduce((a, b) => a + b, 0) / lampLevels.length : .54, levels, 34); nightLife(time);              // the village brightens as you light it
     snowfall(time, -View.x, -View.y * .85);
   }
   let cursor = '';
@@ -764,16 +798,60 @@ const Game = (() => {
     const t = Math.max(left + 3, Math.min(left + w - 6, tail)); rect(g, t - 1, top + h, 5, 1, '#fffaf0'); rect(g, t - 2, top + h, 1, 1, WOOD.line); rect(g, t, top + h + 1, 3, 1, '#fffaf0'); rect(g, t - 1, top + h + 1, 1, 1, WOOD.line); rect(g, t + 3, top + h + 1, 1, 1, WOOD.line); rect(g, t, top + h + 2, 3, 1, WOOD.line);
     lines.forEach((l, i) => text(g, l, left + 5, top + 4 + i * 9, '#4a2a2c'));
   }
+  // Night, with a hole of light around everything that shines.
+  function drawNight(color, alpha, levels, mine) {
+    const holes = [[View.X(me.x, me.y), View.Y(me.y, 10), mine, .45]];
+    for (const l of World.lights) { const now = l.level(levels); if (now > 0) holes.push([View.X(l.x, l.y), View.Y(l.y, l.up || 0), l.r, now, View.s(l.y)]); }
+    darkness(g, color, alpha, holes);
+  }
+  // What the lamps wake in the dark: glitter on the snow and the ice, and eyes between the trees.
+  function nightLife(time) {
+    const t = settings.calm ? 0 : time, x0 = Math.floor((View.x - W * .6) / 22), y0 = Math.floor((View.y - H * .8) / 18);
+    for (let j = 0; j < H * 1.6 / 18; j++) for (let i = 0; i < W * 1.2 / 22; i++) {
+      const n = noise(x0 + i, y0 + j), x = Math.round((x0 + i + n) * 22), y = Math.round((y0 + j + noise(y0 + j, x0 + i)) * 18), shine = settings.calm ? n : Math.sin(t * (.7 + n) + n * 40);
+      if (shine < .82 || !World.free(x, y) || View.Y(y) < 30) continue;
+      g.globalAlpha = Math.min(1, (shine - .8) * 5); View.dot(x, y, 1, 1, '#ffffff'); if (shine > .96) { g.globalAlpha = .5; View.dot(x - 1, y, 3, 1, '#cfe6ff'); View.dot(x, y - 1, 1, 3, '#cfe6ff'); }
+    }
+    g.globalAlpha = 1;
+    World.eyes.forEach(([x, y], i) => {
+      const n = noise(i, 77), blink = !settings.calm && (time * .31 + n * 9) % 1 < .05, here = settings.calm || (time * .04 + n) % 1 < .6; if (blink || !here || Math.hypot(me.x - x, me.y - y) < 46) return;     // they leave when you come near
+      const c = i % 3 ? '#ffd86b' : '#8ff0a8'; View.dot(x - 2, y, 1, 1, c, 7); View.dot(x + 2, y, 1, 1, c, 7);
+    });
+  }
+  function pools() {                                     // lamp light lying on the snow, under everybody's feet
+    const levels = lampLevels; g.globalCompositeOperation = 'overlay';
+    for (const l of World.lights) {
+      const v = l.level(levels), k = View.s(l.y), r = Math.round(l.r * .9), x = View.X(l.x, l.y), y = View.Y(l.y), n = (r * 2 + 1) * k;
+      if (v > 0 && x > -n && x < W + n && y > -n && y < H + n) { g.globalAlpha = Math.min(1, v * .9); g.drawImage(glowArt(r, l.hue || '#ff9a3c', .55), x - n / 2, y - n / 2, n, n); }
+    }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
   function drawGloom(time) {                             // the caves: dark, until the great crystals wake
     const awake = gemLevels.reduce((a, b) => a + b, 0) / gemLevels.length, shining = World.lights.map(l => ({ ...l, x: View.X(l.x, l.y), y: View.Y(l.y), size: View.s(l.y), now: l.level(gemLevels) })), mx = View.X(me.x, me.y), my = View.Y(me.y);
-    darkness(g, '#0b0820', .78 - awake * .42, [[mx, my - 8, 72, 1], ...shining.map(l => [l.x, l.y, l.r, l.now, l.size])]);
+    darkness(g, '#0b0820', .72 - awake * .4, [[mx, my - 8, 72, 1], ...shining.map(l => [l.x, l.y, l.r, l.now, l.size])]);
     for (const l of shining) if (l.hue && l.now > 0 && l.x > -40 && l.y > -40 && l.x < W + 40 && l.y < H + 40) glow(g, l.x, l.y, Math.min(46, l.r), l.hue, l.now * .22);
     glow(g, mx, my - 6, 40, '#d9772e', .22);
+    for (let i = 0; i < 9; i++) {                        // drops from the roof, and the ring each one leaves
+      const t = settings.calm ? .72 : (time * .35 + noise(i, 61)) % 1, x = 310 + noise(i, 62) * 80, y = 280 + noise(i, 63) * 24;
+      if (t < .5) { g.globalAlpha = .7; View.dot(x, y, 1, 2, '#a9c8ff', Math.round((.5 - t) ** 1 * 150)); }
+      else if (t < .95) { g.globalAlpha = (1 - t) * 1.3; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = (t - .5) * 22; View.dot(x + Math.cos(a) * r, y + Math.sin(a) * r * .5, 1, 1, '#a9c8ff'); } }
+    }
+    g.globalAlpha = 1;
     for (let i = 0; i < 26; i++) {                       // drifting motes
       const wrap = (v, size) => ((v % size) + size) % size, x = wrap(noise(i, 91) * 400 + time * (2 + i % 3) - View.x, W), y = wrap(noise(i, 92) * 300 - time * (1 + i % 4) - View.y * .85, H);
       g.globalAlpha = .25 + .35 * Math.abs(Math.sin(time * .7 + i)); rect(g, x, y, 1, 1, GEM_HUES[i % 3].light);
     }
     g.globalAlpha = 1;
+  }
+  // What is being said or sung, along the bottom. In a hymn the words turn gold as they are sung.
+  function drawWords() {
+    const l = Service.line; if (!l) return;
+    const lines = wrapText(l.words, Math.min(W - 28, 260)), h = lines.length * 11 + 13, top = H - h - (W < H ? 16 : 6), hymn = Service.mode === 'hymn', all = l.words.length, wide = Math.min(W, 330), left = (W - wide) >> 1;
+    const f = g.createLinearGradient(left, 0, left + wide, 0); f.addColorStop(0, 'rgba(18,8,26,0)'); f.addColorStop(.16, 'rgba(18,8,26,.82)'); f.addColorStop(.84, 'rgba(18,8,26,.82)'); f.addColorStop(1, 'rgba(18,8,26,0)');
+    g.fillStyle = f; g.fillRect(left, top, wide, h);
+    textCentered(g, hymn ? Service.title : l.who === 'All' ? `Everyone: ${Service.title}` : l.who, W / 2, top + 3, '#e0a83c');
+    let sung = hymn && !settings.calm ? Math.ceil(Service.sung * 1.06 * all) : 0;
+    lines.forEach((s, i) => { const x = Math.round(W / 2 - textWidth(s) / 2), y = top + 14 + i * 11; text(g, s, x, y, '#fff3dc'); if (sung > 0) text(g, s.slice(0, sung), x, y, '#ffd86b'); sung -= s.length + 1; });
   }
   function drawHud(time) {
     const goalText = QUESTS[state.quest].goal(), bells = String(state.bells), w = Math.max(textWidth(goalText), 0) + 10;
@@ -792,6 +870,7 @@ const Game = (() => {
         const lx = Math.max(4, Math.min(W - sw - 6, x - (sw >> 1))); back(lx - 2, my + 10, sw + 4, 10); text(g, steps, lx, my + 11, '#ffe27d');
       }
     }
+    if (World.indoors && screen === 'village') drawWords();
     if (screen === 'village') {
       drawBubble();
       if (echo) drawEcho();
@@ -799,7 +878,7 @@ const Game = (() => {
       if (t && !quiet && !(bubble && now < bubble.until && pointed && far(t.at) < 60)) speech(g, t.label, Math.round(View.X(...t.at)), Math.max(38, Math.round(View.Y(t.at[1], Math.min(48, t.at[1] - t.box[1]))) - 18));
     }
     if (screen === 'village') drawTitle();
-    if (toast && now < toast.until && screen === 'village') { const tw = textWidth(toast.s) + 14, x = (W - tw) >> 1, ty = H - 26; back(x, ty, tw, 15); textCentered(g, toast.s, W / 2, ty + 4, '#ffe27d'); }
+    if (toast && now < toast.until && screen === 'village') { const tw = textWidth(toast.s) + 14, x = (W - tw) >> 1, ty = H - 26 - (World.indoors ? 34 : 0); back(x, ty, tw, 15); textCentered(g, toast.s, W / 2, ty + 4, '#ffe27d'); }
     controls.filter(c => c.board).forEach(drawBoard);
   }
   const talkBox = () => { const w = Math.min(W - 24, 270), h = 26 + 10 * Math.max(...talk.pages.map(p => wrapText(p, w - 16).length)); return { x: (W - w) >> 1, y: View.Y(me.y) > H * .64 ? 40 : H - h - (W < H ? 30 : 12), w, h }; };           // never over the people talking

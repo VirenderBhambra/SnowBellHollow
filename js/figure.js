@@ -87,7 +87,7 @@ const EXTRAS = {
 };
 const ball2 = (rod, at, c, r = 1) => rod(at, at, r, r, c);
 
-function person3(l, { pose, k, carry, only }) {          // every part of someone, in one pose
+function person3(l, { pose, k, carry, only, mouth }) {          // every part of someone, in one pose
   const v = dressUp(l), list = [], marks = [], turn = k / 8 * Math.PI * 2, run = pose === 'run', going = run || pose === 'walk' || pose === 'push', seated = pose === 'sit' || pose === 'ride';
   const low = pose === 'crouch' ? 2.6 : seated ? 3 : 0, rise = going ? Math.abs(Math.cos(turn)) * (run ? 1.7 : .8) : 0, breath = pose === 'idle' && k % 2 ? .45 : 0, up = rise - low, lean = run ? .16 : pose === 'push' ? .3 : pose === 'crouch' ? .34 : 0;
   const flow = going ? run ? 4 : 2 : 0, flap = going ? Math.sin(turn * 2) : breath * 2, T = 14.4, HY = 20.9 + (v.child ? .2 : 0), headSize = v.child ? 6.1 : 5.6;
@@ -132,6 +132,7 @@ function person3(l, { pose, k, carry, only }) {          // every part of someon
   const DIG = [[[1.6, 11, 5.4], [-.4, 13.4, 2.6], [.4, 1.6, 12]], [[1.6, 11.6, 6.4], [-.4, 13.6, 3], [.4, 3, 13.4]], [[2, 13.4, 6.4], [0, 12, 3], [.6, 16.4, 13]], [[3, 17, 2.4], [1, 14, 4.6], [3.6, 24, -5.4]]][k % 4];
   const hand = {
     walk: s => [s * 5.7, 8.4, -s * swing * 3.4 + .8], run: s => [s * 4.9, 10.6 - s * swing * 1.2, -s * swing * 5 + 2], push: s => [s * 3.4, 12.4, 6.6],
+    pray: s => [s * .8, 13.4, 5.4], bless: s => [s * 8.4, 16.6, 4.6], play: s => [s * 4.4 + (k % 4 === (s > 0 ? 1 : 3) ? s * 1.6 : 0), 11.6 + (k % 2 === (s > 0 ? 0 : 1) ? .9 : 0), 6.8],
     cheer: s => [s * 7.6, 23.4 + (wob ? s : -s) * .9, 1.2], wave: s => s > 0 ? [7.4 + wob * 1.8, 22.6, 2] : idleHand(s), reach: s => s > 0 ? [4, 19, 8.6] : idleHand(s),
     throw: s => s > 0 ? [[5.4, 16, -5], [5, 21, -1], [3.4, 14, 7]][k % 3] : [-5, 11, 4], dig: s => s > 0 ? DIG[0] : DIG[1], crouch: s => [s * 3, 7 + wob * .8, 6.4], sit: s => [s * 4.6, 9, 4], ride: s => carry === 'up' ? [s * 7, 21.5, 0] : [s * 5, 9.6, 4.6],
   }[pose] || idleHand, hands = {};
@@ -154,13 +155,13 @@ function person3(l, { pose, k, carry, only }) {          // every part of someon
   }
 
   /* head */
-  part = 'head'; const c = [0, HY + breath * .6, .2], skin = v.skin, R = headSize, at = (x, y, z) => [x, c[1] + y, c[2] + z];
+  part = 'head'; const bow = pose === 'pray' ? 1 : 0, c = [0, HY + breath * .6 - bow * 1.2, .2 + bow * 1.8], skin = v.skin, R = headSize, at = (x, y, z) => [x, c[1] + y, c[2] + z];
   ball(c, R, skin); for (const s of [-1, 1]) ball(at(s * (R - .1), -.8, -.2), 1, skin);
   ball(at(0, .1, -.25), R + .3, v.hair, (x, y, z) => { const h = y - c[1]; return h > 3 || z < c[2] - .9 || (Math.abs(x) > R - .9 && h > -.6 && z < c[2] + 1.2) ? h < -3.6 ? null : 0 : null; });
   ball(at(0, -1.7, R - .1), .75, skin);
   if (v.beard) { rod(at(-2, -3, 2.5), at(2, -3, 2.5), 2.1, 2.1, v.beard); rod(at(0, -4, 2.9), at(0, -5.6, 2.9), 2, 1.2, v.beard); }
   const face = (x, y, w, h, col, off = 0) => { if (shown()) marks.push([L([x, c[1] + y, c[2] + Math.sqrt(Math.max(1, R * R - x * x - y * y)) + off]), w, h, col]); };
-  face(-2.1, .5, 1, 2, '#22142a'); face(2.1, .5, 1, 2, '#22142a'); face(-3.5, -2, 1.4, .8, '#e2877a'); face(3.5, -2, 1.4, .8, '#e2877a'); if (!v.beard) face(0, -3, 1, .6, '#a8505a');
+  if (bow) { face(-2.1, -1, 2, .8, '#22142a'); face(2.1, -1, 2, .8, '#22142a'); } else { face(-2.1, .5, 1, 2, '#22142a'); face(2.1, .5, 1, 2, '#22142a'); } face(-3.5, -2, 1.4, .8, '#e2877a'); face(3.5, -2, 1.4, .8, '#e2877a'); if (mouth) face(0, -3.2, 1.6, 1.8, '#5a1f30'); else if (!v.beard) face(0, -3, 1, .6, '#a8505a');
 
   /* hat and extra */
   part = 'hat'; const o = v.hat;
@@ -190,11 +191,11 @@ function person3(l, { pose, k, carry, only }) {          // every part of someon
 
 const VIEWS = { side: .38, down: Math.PI / 2 - .12, up: -Math.PI / 2 - .12 }, viewYaw = (view, flip) => view === 'side' && flip ? Math.PI - VIEWS.side : VIEWS[view];
 // The picture for one moment.
-function figureFrame(look, { view = 'down', flip = false, yaw = viewYaw(view, flip), pose = 'idle', k = 0, blink = false, carry = '', size = 1, only = '' } = {}) {
+function figureFrame(look, { view = 'down', flip = false, yaw = viewYaw(view, flip), pose = 'idle', k = 0, blink = false, carry = '', size = 1, only = '', mouth = false } = {}) {
   if (!frames.has(look)) frames.set(look, new Map());
-  const step = ((Math.round(yaw / (Math.PI * 2) * TURNS_KEPT) % TURNS_KEPT) + TURNS_KEPT) % TURNS_KEPT, kept = frames.get(look), key = [step, pose, k, +blink, carry, size, only].join();
+  const step = ((Math.round(yaw / (Math.PI * 2) * TURNS_KEPT) % TURNS_KEPT) + TURNS_KEPT) % TURNS_KEPT, kept = frames.get(look), key = [step, pose, k, +blink, carry, size, only, mouth].join();
   if (!kept.has(key)) {
-    const real = size * (look.child ? .86 : 1), { list, marks } = person3(look, { pose, k, carry, only });
+    const real = size * (look.child ? .86 : 1), { list, marks } = person3(look, { pose, k, carry, only, mouth });
     if (blink) for (const m of marks.slice(0, 2)) { m[2] = .7; m[0][1] -= .8; }
     if (kept.size > 500) kept.clear();
     kept.set(key, Solid.paint(list, { yaw: step / TURNS_KEPT * Math.PI * 2, size: real, half: Math.round(FOOT[0] * size), top: Math.round(FOOT[1] * size), low: Math.round((FRAME[1] - FOOT[1]) * size), rise: .3, ink: '#1c1630', marks }));

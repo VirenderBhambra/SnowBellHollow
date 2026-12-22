@@ -99,6 +99,8 @@ function homeLit(v, level, time) {                        // light in the window
   v.windows.forEach(w => { windowLit(g, w, level); glow(g, w.x + w.w / 2, w.y + w.h / 2, 17, '#ff9a3c', level * .3); });
   if (v.clock) { clockBig(g, v.clock, level); glow(g, v.clock[0], v.clock[1], 30, '#ff9a3c', level * .3); }
   v.bulbs?.forEach(([x, y], k) => { const on = level > .5 && (settings.calm || Math.sin(time * 1.6 + k * 2.1) > -.8); rect(g, x, y, 2, 2, on ? BULBS[k % 4] : '#5a4a60'); if (on) glow(g, x, y, 5, BULBS[k % 4], level * .3); });
+  v.glass?.forEach(({ c, cx, b }) => { g.globalAlpha = level; g.drawImage(c, cx - (c.width >> 1), b - c.height); g.globalAlpha = 1; });
+  v.glows?.forEach(([x, y, r, c, a, squash]) => glow(g, x, y, r, c, a * level, squash));
   glow(g, v.x + v.w / 2, v.base + 5, 46, '#d9772e', level * .32, .28);
 }
 function streetLamp(p, x, b) {
@@ -165,3 +167,21 @@ const PROPS = {
   shrooms: [9, 11, [-6, 3, 13, 4], (p, x, b, n) => { const c = n % 2 ? ['#8ff0e0', '#3f9ab0'] : ['#c9a0ff', '#7a5ac0']; for (const [i, h, r] of [[-5, 5, 3], [1, 9, 4], [6, 4, 2]]) { px(p, x + i, b - h, 1, h, '#e9dff5'); disc(p, x + i, b - h, r, c[1], .6); disc(p, x + i, b - h - 1, r - 1, c[0], .5); } }, { light: [0, -6, 26, '#4fa8a8'] }],
   picks: [12, 19, [-10, 4, 21, 5], (p, x, b) => { crateArt(p, x - 9, b - 10, 15, 10); limb(p, x + 9, b - 1, x + 4, b - 16, 1, WOOD.light); for (let i = -4; i < 7; i++) px(p, x + 4 + i, b - 17 + Math.abs(i - 1) / 2 | 0, 1, 2, '#c3cbe0'); }, { label: 'Look', says: 'A lunch box, a pickaxe, and half a love letter.' }],
 };
+
+/* ---------- small lights for the dark corners ---------- */
+const festoonBulbs = (x, b) => Array.from({ length: 11 }, (_, i) => { const t = i / 10; return [Math.round(x - 36 + t * 71), Math.round(b - 41 + Math.sin(t * Math.PI) * 9)]; });
+const postLamp = (p, x, b) => { px(p, x + 1, b - 12, 7, 9, '#26314f'); px(p, x + 2, b - 11, 5, 7, '#ffb84a'); px(p, x + 3, b - 10, 3, 5, '#fff6cf'); px(p, x + 3, b - 14, 3, 2, '#26314f'); };
+Object.assign(PROPS, {
+  festoon: [40, 48, [-39, 3, 5, 4], (p, x, b) => {         // two poles with a string of lights between them
+    for (const s of [-37, 35]) { px(p, x + s, b - 44, 3, 44, WOOD.dark); px(p, x + s, b - 44, 1, 44, WOOD.light); px(p, x + s - 1, b - 46, 5, 2, SNOW.hi); disc(p, x + s + 1, b, 5, SNOW.light, .4); for (let j = 0; j < 30; j++) if (j % 5 < 2) px(p, x + s, b - 10 - j, 3, 1, '#2f7a4a'); px(p, x + s - 1, b - 40, 5, 3, '#d2433f'); }
+    const b0 = festoonBulbs(x, b); for (let i = 1; i < b0.length; i++) limb(p, ...b0[i - 1], ...b0[i], 1, '#1f2a4a');
+  }, { solid2: [35, 3, 5, 4], bulbs: ([x, b]) => festoonBulbs(x, b), light: [0, -26, 62] }],
+  traillamp: [10, 31, [-3, 3, 5, 4], (p, x, b) => {       // a lantern on a crooked stick, to find the path by
+    limb(p, x - 2, b - 1, x - 3, b - 25, 2, WOOD.dark); limb(p, x - 3, b - 24, x + 4, b - 27, 2, WOOD.dark); px(p, x - 3, b - 18, 1, 16, WOOD.light); px(p, x - 4, b - 28, 8, 2, SNOW.hi); px(p, x + 4, b - 26, 1, 5, '#26314f'); postLamp(p, x, b - 9); disc(p, x - 2, b, 5, SNOW.light, .4); px(p, x - 5, b - 13, 5, 2, '#d2433f'); px(p, x - 5, b - 11, 2, 4, '#d2433f');
+  }, { light: [4, -16, 54], glows: [[4, -16, 20, '#ff9a3c', .55]] }],
+  minelamp: [8, 34, [-4, 3, 7, 4], (p, x, b) => {         // the same, for people under the ground
+    px(p, x - 3, b - 31, 4, 31, WOOD.line); px(p, x - 2, b - 30, 2, 29, WOOD.mid); px(p, x - 3, b - 31, 11, 3, WOOD.line); px(p, x - 2, b - 30, 9, 1, WOOD.light); px(p, x + 4, b - 28, 1, 4, '#8b93ab'); postLamp(p, x, b - 11); for (const [i, h] of [[-6, 3], [-4, 4], [1, 3]]) px(p, x + i, b - h, 4, h, i % 2 ? '#4a4577' : '#5a558a');
+  }, { light: [4, -18, 52, '#d9772e'], glows: [[4, -18, 18, '#ff9a3c', .5]] }],
+});
+// What already shines but never lit anything around it.
+for (const [kind, light] of Object.entries({ gazebo: [0, -20, 54], market: [0, -10, 36], tent: [0, -8, 34], icefall: [0, -20, 46, '#3f7fb8'], stones: [0, -10, 44, '#3f9ab0'], birdtable: [0, -10, 16] })) (PROPS[kind][4] ||= {}).light = light;

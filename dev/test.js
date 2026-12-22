@@ -14,7 +14,7 @@ window.T = {
   },
   load(o) {                                                                                 // start from any point: T.load({ area: 'caves', x: 200, y: 165, quest: 13 })
     if (Game.active) Game.leave();
-    Game.begin(Object.assign({ area: 'hollow', x: 404, y: 333, bells: 20, quest: 6, lamps: Array(6).fill(true), seen: ['home', 'tree'], best: 14, sledFar: 0, mailBest: 0, gems: [false, false, false], closet: [], wear: { ...Wardrobe.START } }, o));
+    Game.begin(Object.assign({ area: 'hollow', x: 404, y: 333, bells: 20, quest: 6, lamps: Array(6).fill(true), seen: ['home', 'tree'], best: 14, sledFar: 0, mailBest: 0, gems: [false, false, false], closet: [], candles: 3, wear: { ...Wardrobe.START } }, o));
     T.adv(.3); while (screen === 'talk') T.btn('next');
   },
   misplaced() {                                                                             // buttons that no longer lie where a fresh layout (what is drawn) puts them
@@ -30,8 +30,8 @@ window.T = {
     }
     return out;
   },
-  fuzz(n = 60) {                                                                            // random clicks in every area; keep n small, long scripts time out
-    for (const [area, x, y] of [['hollow', 404, 333], ['woods', 300, 330], ['caves', 200, 300], ['station', 384, 280]]) {
+  fuzz(n = 60, only) {                                                                            // random clicks in every area; keep n small, long scripts time out
+    for (const [area, x, y] of [['hollow', 404, 333], ['woods', 300, 330], ['caves', 200, 300], ['station', 384, 280], ['church', 224, 312]].filter(a => !only || a[0] === only)) {
       T.load({ area, x, y, quest: 22 });
       for (let i = 0; i < n; i++) {
         const live = controls.filter(c => c.click && !c.disabled);

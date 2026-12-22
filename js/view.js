@@ -20,6 +20,12 @@ const View = (() => {
     tilt = TILT; far = H * 1.75; hx = W / 2; mid = Math.round(H * .58); sky0 = mid - tilt * far;
     const side = W / 2 - 80, clamp = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
     fx = clamp(x, side, width - side); fy = clamp(y, 104, height - 52);
+    if (World.indoors) {                                 // look up at the far wall, and drift only a little from side to side
+      tilt = .62; mid += H * .27; sky0 = mid - tilt * far; fy = clamp(y, 204, 300); fx = width / 2 + (x - width / 2) * Math.max(.3, Math.min(.85, (430 - W) / 220));
+    } else if (World.id === 'hollow') {                  // in front of the church you raise your eyes to the spire
+      const near = Math.max(0, 1 - Math.hypot((x - 789) / 150, Math.max(0, y - 264) / 90)), ease = near * near * (3 - 2 * near);
+      mid += Math.min(H * .28, Math.max(0, 178 - mid)) * ease; sky0 = mid - tilt * far;
+    }
   }
 
   // The start screen sets up its own shot: x, y is the spot looked at, shown at sx, sy.
@@ -32,7 +38,7 @@ const View = (() => {
     return softer.get(c);
   }
   const EDGE = -34;                                      // the last row of trees; past it, mountains and sky
-  function drawGround(near = World.ground, ox = 0, oy = 0, edge = World.id === 'caves' ? -1e9 : EDGE, behind = backdrop) {   // ox, oy: where this picture of the ground lies in the world
+  function drawGround(near = World.ground, ox = 0, oy = 0, edge = World.indoors ? 0 : World.roofed ? -1e9 : EDGE, behind = World.indoors ? h => rect(g, 0, 0, W, h + 1, '#120c1c') : backdrop) {   // ox, oy: where this picture of the ground lies in the world
     const blurred = soft(near), { width, height } = near, step = Q > 2 ? 2 / Q : 1 / Q;
     const horizon = Y(edge); let top = 0;
     if (edge > -1e9 && horizon > 0) { top = Math.floor(horizon * Q) / Q; behind?.(horizon); }
@@ -55,6 +61,16 @@ const View = (() => {
       const k = (y + step / 2 - sky0) / m, at = Math.floor(fy - far * (1 / k - 1) - top);
       if (at >= 0 && at < c.height) g.drawImage(c, 0, at, c.width, 1, hx + (left - fx) * k, y, c.width * k, step);
     }
+  }
+  // A wall that runs away from you, along the line x from y0 on. Each column of the picture stands at its own distance.
+  function along(c, x, y0, shade) {
+    let a = X(x, y0);
+    for (let i = 0; i < c.width; i += 2) {
+      const y = y0 + i, b = X(x, y + 2), k = raw(y + 1), foot = Y(y + 1), l = Math.min(a, b), w = Math.abs(b - a);
+      if (l < W && l + w > 0) g.drawImage(c, i, 0, 2, c.height, l - .5 / Q, foot - c.height * k, w + 1 / Q, c.height * k);
+      a = b;
+    }
+    const p = (y, h) => [X(x, y), Y(y, h)]; g.fillStyle = `rgba(14,8,28,${shade})`; g.beginPath(); for (const q of [p(y0, 0), p(y0 + c.width, 0), p(y0 + c.width, c.height), p(y0, c.height)]) g.lineTo(...q); g.fill();
   }
   let range;
   function backdrop(horizon) {
@@ -137,7 +153,8 @@ const View = (() => {
   function skin(h) {
     if (!skins.has(h)) {
       const { wall, roof, walls, style, tiles, shutter = '', seed = 1, small } = h.shape, D = h.deep, w = sketch(D, wall), p = w.getContext('2d'), on = sketch(D, wall), r = sketch(D + 6, roof + 3), window = wall < 60 ? { x: (D >> 1) - 4, y: 13, w: 9, h: 11 } : { x: (D >> 1) - 4, y: 16, w: 8, h: 11 };
-      if (small) smallSides(p, on.getContext('2d'), r.getContext('2d'), h.shape);
+      if (h.shape.sides) { h.shape.sides(p, on.getContext('2d'), D, wall); snowRoof(r.getContext('2d'), 0, roof, D + 6, roof, tiles, 0, seed + 3); }
+      else if (small) smallSides(p, on.getContext('2d'), r.getContext('2d'), h.shape);
       else { planks(p, 0, 0, D, wall, walls, style); pane(p, window, D > 24 && wall < 60 ? shutter : '', false); windowLit(on.getContext('2d'), window, 1); snowRoof(r.getContext('2d'), 0, roof, D + 6, roof, tiles, 0, seed + 3); }
       p.fillStyle = 'rgba(16,14,52,.34)'; p.fillRect(0, 0, D, wall);
       const left = sketch(r.width, r.height), l = left.getContext('2d'); l.drawImage(r, 0, 0); l.globalCompositeOperation = 'source-atop'; l.fillStyle = 'rgba(20,30,84,.42)'; l.fillRect(0, 0, 99, 99);
@@ -165,7 +182,10 @@ const View = (() => {
         const x = side < 0 ? x0 : x1, a = P(x, 0, wall), b = P(x, D, wall), c = P(x, D, 0), d = P(x, 0, 0);
         if ((b[0] - a[0]) * side > .3) { quad(look.wall, a, b, c, d); if (level > 0) { g.globalAlpha = alpha * level; quad(look.on, a, b, c, d); g.globalAlpha = alpha; } sides.push([a, b, c, d]); }
         const tiles = side < 0 ? look.left : look.right, over = side * out;
-        if (hip) {
+        if (h.shape.spire) {
+          const e0 = P(x, 0, wall), e1 = P(x, D, wall), top = P(cx, D / 2, wall + roof - tilt * D / 2);
+          if (turned(e0, top, e1) * side > 0) { triangleOf(tiles, [[0, roof], [D + 6, roof], [(D >> 1) + 3, 0]], [e0, e1, top]); sides.push([e0, e1, top]); }
+        } else if (hip) {
           const inset = Math.round(roof * slope), e0 = P(x + over, -1, wall - 4), e1 = P(x + over, D + 2, wall - 4), top = P(x + over - side * inset, D / 2, wall - 3 + roof - tilt * D / 2);
           if (turned(e0, top, e1) * side > 0) { triangleOf(tiles, [[0, roof], [D + 6, roof], [(D >> 1) + 3, 0]], [e0, e1, top]); sides.push([e0, e1, top]); }
         } else {
@@ -192,5 +212,5 @@ const View = (() => {
     return a < W && a + o.w * k > 0 && t - (o.house ? 34 : o.deep || 0) < H && foot + (o.top + o.h - o.y) * k > 0 && o.y > EDGE - 8;
   }
   const dot = (x, y, w, h, c, up = 0) => { const k = s(y); g.fillStyle = c; g.fillRect(snap(X(x, y)), snap(Y(y, up)), Math.max(1 / Q, snap(w * k)), Math.max(1 / Q, snap(h * k))); };
-  return { look, shoot, picture, stand, house, s, X, Y, ground, local, drawGround, plane, haze, board, live, front, object, sees, onSide, dot, get x() { return fx; }, get y() { return fy; } };
+  return { along, look, shoot, picture, stand, house, s, X, Y, ground, local, drawGround, plane, haze, board, live, front, object, sees, onSide, dot, get x() { return fx; }, get y() { return fy; } };
 })();

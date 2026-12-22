@@ -20,15 +20,30 @@ const SONGS = [
   { title: 'Carol of the Bells', beats: 3, beat: .33, chords: line('g g g g g f e d g f e d g f e d', 2),       // M. Leontovych, 1916
     tune: line(`${line('bb a:.5 bb:.5 g', 8)} ${line("d' c':.5 d':.5 bb", 4)} ${line("bb' a':.5 bb':.5 g'", 4)}`, 2) },
 ];
-const CHORD_NOTES = { C: [48, 55, 64], F: [53, 57, 60], G: [43, 55, 62], Gm: [48, 58, 64], g: [43, 55, 58], f: [41, 53, 58], e: [39, 51, 58], d: [38, 50, 57] };
-for (const song of SONGS) {
+const CHORD_NOTES = { C: [48, 55, 64], F: [53, 57, 60], G: [43, 55, 62], Gm: [48, 58, 64], g: [43, 55, 58], f: [41, 53, 58], e: [39, 51, 58], d: [38, 50, 57], Bb: [46, 58, 62], Am: [45, 57, 60] };
+// Sung in the church. Old tunes, new words. line = [beat it starts on, words].
+const HYMNS = [
+  { title: 'Falling Snow', beats: 3, beat: .66, up: 0, chords: 'C C C C G G C C F F C C F F C C G G C C C G C C', tune: SONGS[0].tune,                                                  // Stille Nacht, 1818
+    lines: [[0, 'Falling snow, soft and slow,'], [12, 'lamps are lit, windows glow.'], [24, 'Every bell in the valley is still,'], [36, 'starlight sleeps on the top of the hill.'], [48, 'Peace on all who are home,'], [60, 'peace on all who still roam.']] },
+  { title: 'Come In from the Winter', beats: 4, beat: .52, up: 5, chords: 'C C G C C Am G G G C G G G C C C C F G C C',                                                                   // Adeste Fideles, 1751
+    tune: "r:3 c c:2 g, c d:2 g,:2 e d e f e:2 d c c:2 b, a, b, c d e b,:2 a,:1.5 g,:.5 g,:3 r g:2 f e f:2 e:2 d e c d b,:1.5 a,:.5 g, c c b, c d c:2 g, e e d e f e:2 d e f e d c b,:2 c f e:2 d:1.5 c:.5 c:3 r",
+    lines: [[3, 'Come in from the winter,'], [12, 'come in, friends and strangers,'], [19, 'the door is wide open, the fire is bright.'], [36, 'Ring, little snowbells,'], [44, 'ring across the valley.'], [51, 'The light is come to find us,'], [59, 'the dark could never hide us,'], [67, 'the light is come to find us, this Christmas night.']] },
+  { title: 'A Very Small Song', beats: 3, beat: .6, up: 0, chords: 'F F F Bb F C C F F F F Bb F C F C F',                                                                               // J. R. Murray, 1887
+    tune: "r:2 c' c':1.5 bb:.5 a a:1.5 g:.5 f f e d c:2 c c d c c g e d c f a:2 c' c' bb a a g f f e d c:2 c bb a g a g f g d e f:2 r",
+    lines: [[2, 'The stable was cold and the night was so long,'], [14, 'but someone was singing a very small song.'], [26, 'The star leaned to listen, the sheep gathered near,'], [38, 'and everyone whispered: the morning is here.']] },
+];
+for (const h of HYMNS) h.lines = h.lines.map(([from, words]) => ({ from, words }));
+// Which vowel each syllable of a line is built on: enough to give a voice its shape.
+const vowelsOf = words => words.toLowerCase().split(/[^a-z']+/).filter(Boolean).flatMap(w => (w.replace(/(?<=[a-z]{2}[^aeiouyl])e$/, '').match(/[aeiouy]+/g) || ['e']).map(v => ({ y: 'i' })[v[0]] || v[0]));
+const FORMANTS = { a: [780, 1180, 2750], e: [520, 1780, 2500], i: [320, 2150, 2900], o: [470, 850, 2600], u: [340, 760, 2500] };
+for (const song of [...SONGS, ...HYMNS]) {
   song.chords = song.chords.split(' ');
-  song.bars = song.chords.map(() => []);
+  song.bars = song.chords.map(() => []); song.notes = [];
   song.total = song.tune.trim().split(/\s+/).reduce((at, token) => {
     const [pitch, beats = '1'] = token.split(':');
     if (pitch !== 'r') {
       const midi = 60 + { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[pitch[0]] + (/^.b/.test(pitch) ? -1 : 0) + (pitch.includes('#') ? 1 : 0) + (pitch.includes("'") ? 12 : 0) - (pitch.includes(',') ? 12 : 0);
-      song.bars[Math.floor(at / song.beats)].push([midi, at % song.beats]);
+      song.bars[Math.floor(at / song.beats)].push([midi, at % song.beats]); song.notes.push([midi, at, Number(beats)]);
     }
     return at + Number(beats);
   }, 0);
@@ -59,6 +74,7 @@ const Sound = (() => {
     src.connect(filter).connect(env).connect(soundBus); src.start(at); src.stop(at + length + .02);
   }
   function schedule() {
+    if (inside) return;                                    // the organ has the floor
     while (nextBar < ctx.currentTime + 1) {
       const song = SONGS[songIndex];
       for (const [note, beat] of song.bars[bar]) {
@@ -76,7 +92,7 @@ const Sound = (() => {
   }
   function startSong(index) {
     songIndex = index; bar = 0; pass = 1;
-    if (!ctx) return;
+    if (!ctx || inside) return;
     if (songBus) {                                                // silence notes already queued
       const old = songBus;
       old.gain.setTargetAtTime(0, ctx.currentTime, .08);
@@ -84,6 +100,51 @@ const Sound = (() => {
     }
     songBus = ctx.createGain(); songBus.connect(musicBus);
     nextBar = ctx.currentTime + .3;
+  }
+  /* ---------- the church: an organ, a choir and people talking, all in one big stone room ---------- */
+  let nave = null, pipes, inside = false;
+  function room() {                                      // built once per visit, so leaving silences everything at once
+    const seconds = 2.6, echo = ctx.createBuffer(2, ctx.sampleRate * seconds | 0, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = echo.getChannelData(c); let soft = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length; soft += (Math.random() * 2 - 1 - soft) * (.75 - t * .6); d[i] = soft * (1 - t) ** 3; } }
+    const make = (bus, wet) => { const dry = ctx.createGain(), hall = ctx.createConvolver(), back = ctx.createGain(); hall.buffer = echo; back.gain.value = wet; dry.connect(bus); dry.connect(hall).connect(back).connect(bus); return { dry, back }; };
+    nave = { music: make(musicBus, .55), voice: make(soundBus, .5) };
+    pipes = pipes || ctx.createPeriodicWave(new Float32Array(9), new Float32Array([0, 1, .55, .3, .28, 0, .12, 0, .1]));
+  }
+  function held(bus, midi, at, length, gain) {           // an organ pipe: full at once, and it stays until the key comes up
+    const osc = ctx.createOscillator(), env = ctx.createGain(); osc.setPeriodicWave(pipes); osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    env.gain.setValueAtTime(0, at); env.gain.linearRampToValueAtTime(gain, at + .05); env.gain.setValueAtTime(gain, at + Math.max(.06, length - .06)); env.gain.linearRampToValueAtTime(0, at + length + .1);
+    osc.connect(env).connect(bus); osc.start(at); osc.stop(at + length + .15);
+  }
+  // One voice. notes = [midi, start, length, vowel]; slide = how far the pitch falls within a note, as speech does.
+  function voice(bus, notes, gain, { slide = 0, shake = 14, depth = 1 } = {}) {
+    const osc = ctx.createOscillator(), env = ctx.createGain(), first = notes[0][1], end = notes[notes.length - 1][1] + notes[notes.length - 1][2] + .2; osc.type = 'sawtooth'; env.gain.setValueAtTime(0, first);
+    const wave = ctx.createOscillator(), wide = ctx.createGain(); wave.frequency.value = 4.6 + Math.random() * 1.2; wide.gain.value = shake; wave.connect(wide).connect(osc.detune);
+    const mouth = [0, 1, 2].map(i => { const f = ctx.createBiquadFilter(), v = ctx.createGain(); f.type = 'bandpass'; f.Q.value = [6, 9, 10][i]; v.gain.value = [1, .55, .2][i]; osc.connect(f).connect(v).connect(env); return f; });
+    for (const [midi, at, length, vowel] of notes) {
+      const hz = 440 * 2 ** ((midi - 69) / 12); osc.frequency.setTargetAtTime(hz, at, .018); if (slide) osc.frequency.setTargetAtTime(hz * 2 ** (-slide / 12), at + length * .4, .08);
+      FORMANTS[vowel].forEach((f, i) => mouth[i].frequency.setTargetAtTime(f * depth, at, .03));
+      env.gain.setTargetAtTime(gain, at, .03); env.gain.setTargetAtTime(gain * .12, at + length * .82, .035);
+    }
+    env.gain.setTargetAtTime(0, end - .2, .05); env.connect(bus); osc.start(first); wave.start(first); osc.stop(end + .1); wave.stop(end + .1);
+  }
+  function sing(hymn, from, to, words) {                 // the notes between two beats; without words, the organ plays alone
+    const t = ctx.currentTime + .06, sec = b => t + (b - from) * hymn.beat, bus = nave.music.dry, notes = hymn.notes.filter(n => n[1] >= from && n[1] < to), said = vowelsOf(words);
+    for (const [midi, at, beats] of notes) { held(bus, midi + hymn.up, sec(at), beats * hymn.beat, .075); held(bus, midi + hymn.up + 12, sec(at), beats * hymn.beat, .024); }
+    for (let b = from; b < to;) { const bar = Math.floor(b / hymn.beats), next = Math.min(to, (bar + 1) * hymn.beats); for (const n of CHORD_NOTES[hymn.chords[bar]]) held(bus, n + hymn.up, sec(b), (next - b) * hymn.beat, .036); b = next; }
+    if (!said.length) { notes.length || held(bus, 60 + hymn.up, t, .5, .03); return; }
+    const line = move => notes.map(([midi, at, beats], i) => [midi + hymn.up + move, sec(at) + Math.random() * .03, beats * hymn.beat, said[Math.min(said.length - 1, i)]]);
+    voice(bus, line(0), .26, { depth: 1.12 }); voice(bus, line(0), .17, { depth: 1.05, shake: 22 }); voice(bus, line(-12), .28, { depth: .92 }); voice(bus, line(-12), .2, { depth: .88, shake: 20 });
+  }
+  const pace = words => {                                // when each syllable of a spoken line falls, and how long the line takes
+    let t = 0; const out = [];
+    for (const piece of words.match(/[^,.;:]+[,.;:]*/g) || []) { vowelsOf(piece).forEach(v => { out.push([v, t]); t += .215; }); t += /[.;:]/.test(piece) ? .34 : /,/.test(piece) ? .2 : 0; }
+    return [out, t];
+  };
+  function chant(words, many) {
+    const t = ctx.currentTime + .05, [said] = pace(words), bus = nave.voice.dry, n = said.length;
+    for (const [pitch, depth, gain, late] of many ? [[45, .95, .13, 0], [48, .98, .11, .05], [52, 1.05, .1, .02], [57, 1.12, .1, .07], [60, 1.18, .08, .04], [64, 1.3, .05, .09]] : [[53, 1.08, .3, 0]])
+      voice(bus, said.map(([v, at], i) => [pitch + (many ? 1 : 2.6) * (1 - i / n) + (i % 3 === 1 ? .8 : 0) - (i === n - 1 ? 1.6 : 0), t + late + at + Math.random() * (many ? .05 : .012), i === n - 1 ? .34 : .2, v]), gain * 4, { slide: 1.2, shake: 6, depth });
+    for (const [, at] of said) if (Math.random() < .6) burst(t + at - .02, .06, many ? .035 : .025, 5200, 2600);      // the s and t of it
   }
   function apply() {
     if (!ctx) return;
@@ -108,6 +169,13 @@ const Sound = (() => {
       document.addEventListener('visibilitychange', () => document.hidden ? ctx.suspend() : ctx.resume());
     },
     setVolume(kind, value) { volume[kind] = value; apply(); },
+    place(on) {                                          // into the church, or out again
+      inside = on; if (!ctx) return;
+      if (nave) { const old = nave, t = ctx.currentTime; nave = null; for (const b of [old.music, old.voice]) { b.dry.gain.setTargetAtTime(0, t, .1); b.back.gain.setTargetAtTime(0, t, .25); } setTimeout(() => { for (const b of [old.music, old.voice]) { b.dry.disconnect(); b.back.disconnect(); } }, 1500); }
+      if (on) { songBus?.gain.setTargetAtTime(0, ctx.currentTime, .2); room(); } else startSong(songIndex);
+    },
+    sing(hymn, from, to, words) { if (ctx?.state === 'running' && inside) { nave || room(); sing(hymn, from, to, words); } },
+    chant(words, many) { if (ctx?.state === 'running' && inside) { nave || room(); chant(words, many); } return pace(words)[1] + (many ? .2 : 0); },
     hush(on) { hushed = on; apply(); },
     get song() { return SONGS[songIndex].title; },
     nextSong() { startSong(songNamed(songBag.next())); },
@@ -115,6 +183,8 @@ const Sound = (() => {
     play(name, step = 0) {
       if (ctx?.state !== 'running') return;
       const t = ctx.currentTime, s = (...a) => tone(soundBus, ...a);
+      if (name === 'toll') for (const [ratio, gain, length] of [[.5, .16, 5], [1, .14, 3.4], [1.2, .1, 2.6], [1.5, .06, 2], [2, .08, 1.6], [2.67, .04, .9]]) tone(nave?.voice.dry || soundBus, 57 + 12 * Math.log2(ratio), t, length, gain);
+      if (name === 'organ') for (const [i, d] of [0, 7, 12].entries()) { nave || room(); held(nave.music.dry, [36, 43, 48, 55, 60][step] + d, t, .9 - i * .05, .06); }
       if (name === 'move') s(79, t, .06, .06, 'triangle');
       if (name === 'select') { s(72, t, .12, .12, 'triangle'); s(79, t + .07, .2, .12, 'triangle'); }
       if (name === 'light') [76, 79, 84].forEach((n, i) => s(n, t + i * .06, .5, .1));

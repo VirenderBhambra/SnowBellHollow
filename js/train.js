@@ -88,12 +88,13 @@ const Train = (() => {
       running = mode === 'leave' || mode === 'come';
       if (running && Math.abs(at - puffed) > 34) { puffed = at; if (at > -600 && at < 400) Sound.play('chuff'); }
     },
-    furnish({ objects, canvasOf }) {                      // four cars, each its own object so people can stand between them and you
+    furnish({ objects, canvasOf, lights }) {              // four cars, each its own object so people can stand between them and you
       const car = (dx, w, body, top, deep) => {
         const art = canvasOf(w + 12, 62), p = art.getContext('2d'); p.translate(6, 58); body(p, 0, 0);
         objects.push({ y: LINE, art, deep, flat: true, train: true, w: w + 60, h: 122, top: LINE - 116, artTop: LINE - 58, get x() { return LEFT + dx - 30 + Train.at; }, get artX() { return LEFT + dx - 6 + Train.at; },
           draw(_, time) { const x = LEFT + dx + Train.at; g.globalAlpha *= .4; rect(g, x, LINE - 1, w, 3, '#141c40'); g.globalAlpha /= .4; g.drawImage(art, x - 6, LINE - 58); top(g, x, LINE, time, -Train.at / 8); }, gone: () => mode === 'away' });
       };
+      for (const [dx, r, up] of [[4, 44, 16], [176, 58, 24], [259, 58, 24]]) lights.push({ get x() { return LEFT + dx + Train.at; }, y: LINE + 6, up, r, level: () => mode === 'away' ? 0 : 1 });      // its lamp and its windows travel with it
       car(0, 94, engineBody, engineTop, 14);
       car(98, 34, tender, (p, x, b, time, turn) => { heap(p, x, b); for (const i of [9, 25]) wheel(p, x + i, b - 4, 4, turn); }, 15);
       for (const n of [0, 1]) car(137 + n * 83, 78, (p, x, b) => coach(p, x, b, n), (p, x, b, time, turn) => { for (const i of [10, 21, 57, 68]) wheel(p, x + i, b - 4, 4, turn); garlandOn(p, x, b, 78, time); for (const i of [14, 38, 62]) glow(p, x + i, b - 31, 17, '#ff9a3c', .3); }, 17);
