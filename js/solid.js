@@ -13,8 +13,10 @@ const Solid = (() => {
   }
   // faces are flat sides, [corners, colour]: crystals, mirrors and boxes are made of them.
   // marks are flat dots on the surface, [at, width, height, colour]: eyes stay crisp that way.
-  function paint(parts, { yaw, size = 1, half, top, low, rise = .4, ink = '#2a1a26', marks = [], faces = [] }) {
-    const w = half * 2 + 1, h = top + low, flat = Math.sqrt(1 - rise * rise), ca = Math.cos(yaw), sa = Math.sin(yaw), deep = new Float32Array(w * h).fill(-1e9), out = new Uint32Array(w * h);
+  function paint(parts, shot, fine = 1) {
+    let { yaw, size = 1, half, top, low, rise = .4, ink = '#2a1a26', marks = [], faces = [] } = shot;
+    const w = (half * 2 + 1) * fine, h = (top + low) * fine; size *= fine; half = (half + .5) * fine - .5; top = (top + .5) * fine - .5;
+    const flat = Math.sqrt(1 - rise * rise), ca = Math.cos(yaw), sa = Math.sin(yaw), deep = new Float32Array(w * h).fill(-1e9), out = new Uint32Array(w * h);
     for (const [a, b, r0, r1, colour, pattern] of parts) {
       const base = ramp(colour), long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * size, n = Math.ceil(long / Math.max(.6, Math.min(r0, r1) * size * .16));
       for (let i = 0; i <= n; i++) {
@@ -56,6 +58,7 @@ const Solid = (() => {
     const edge = ink && pack(rgb(ink)), done = out.slice();
     if (ink) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = j * w + i; if (!out[o] && ((i && out[o - 1]) || (i < w - 1 && out[o + 1]) || (j && out[o - w]) || (j < h - 1 && out[o + w]))) done[o] = edge; }
     const c = sketch(w, h); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(done.buffer), w, h), 0, 0);
+    if (fine === 1) c.finer = () => paint(parts, shot, 2);
     return c;
   }
   // A six-sided crystal standing at x, z: r wide, h tall, its tip leaning by lx, lz.

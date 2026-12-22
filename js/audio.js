@@ -77,7 +77,7 @@ const Sound = (() => {
     src.connect(filter).connect(env).connect(soundBus); src.start(at); src.stop(at + length + .02);
   }
   function schedule() {
-    if (inside) return;                                    // the organ has the floor
+    if (inside || lent) return;                            // the organ, or something worse, has the floor
     while (nextBar < ctx.currentTime + 1) {
       const song = haunted ? NIGHT_SONG : SONGS[songIndex], beatLong = song.beat / (haunted || 1);
       for (const [note, beat] of song.bars[bar]) {
@@ -95,7 +95,7 @@ const Sound = (() => {
   }
   function startSong(index) {
     songIndex = index; bar = 0; pass = 1;
-    if (!ctx || inside) return;
+    if (!ctx || inside || lent) return;
     if (songBus) {                                                // silence notes already queued
       const old = songBus;
       old.gain.setTargetAtTime(0, ctx.currentTime, .08);
@@ -105,7 +105,7 @@ const Sound = (() => {
     nextBar = ctx.currentTime + .3;
   }
   /* ---------- the church: an organ, a choir and people talking, all in one big stone room ---------- */
-  let nave = null, pipes, inside = false;
+  let nave = null, pipes, inside = false, lent = false;
   function room() {                                      // built once per visit, so leaving silences everything at once
     const seconds = 2.6, echo = ctx.createBuffer(2, ctx.sampleRate * seconds | 0, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = echo.getChannelData(c); let soft = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length; soft += (Math.random() * 2 - 1 - soft) * (.75 - t * .6); d[i] = soft * (1 - t) ** 3; } }
@@ -180,6 +180,8 @@ const Sound = (() => {
     sing(hymn, from, to, words) { if (ctx?.state === 'running' && inside) { nave || room(); sing(hymn, from, to, words); } },
     chant(words, many) { if (ctx?.state === 'running' && inside) { nave || room(); chant(words, many); } return pace(words)[1] + (many ? .2 : 0); },
     haunt(speed) { const was = haunted; haunted = speed; if (!speed !== !was) startSong(songIndex); },      // 0: back to the carols
+    // The 3D house makes its own noises: it gets the raw parts, and the carols wait until it gives them back.
+    lend(on) { lent = on; if (!ctx) return null; if (on) songBus?.gain.setTargetAtTime(0, ctx.currentTime, .3); else startSong(songIndex); return { ctx, bus: soundBus, music: musicBus, hiss }; },
     hush(on) { hushed = on; apply(); },
     get song() { return SONGS[songIndex].title; },
     nextSong() { startSong(songNamed(songBag.next())); },

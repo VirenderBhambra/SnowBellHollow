@@ -21,6 +21,31 @@ function disc(g, cx, cy, r, c, squash = 1) {
 }
 
 const glowCache = new Map();
+/* ---------- twice the detail ----------
+   A picture may know a finer copy of itself, twice as wide and high: solid models paint themselves again at that size, and
+   finished pictures round off their own stairs. A sharpened canvas uses the finer copy wherever its pixels are small enough. */
+const finerOf = c => typeof c.finer === 'function' ? c.finer = c.finer() : c.finer;
+const settle = c => { c.finer ??= () => rounded(c); return c; };      // only for pictures that will not be painted on again
+function rounded(c) {                                    // Scale2x: a corner is filled when its two neighbours agree
+  const { width: w, height: h } = c, a = new Uint32Array(c.getContext('2d').getImageData(0, 0, w, h).data.buffer), out = new Uint32Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, p = a[i], u = y ? a[i - w] : p, d = y < h - 1 ? a[i + w] : p, l = x ? a[i - 1] : p, r = x < w - 1 ? a[i + 1] : p, o = y * w * 4 + x * 2;
+    const cross = u !== d && l !== r;
+    out[o] = cross && l === u ? l : p; out[o + 1] = cross && u === r ? r : p; out[o + w * 2] = cross && l === d ? l : p; out[o + w * 2 + 1] = cross && d === r ? r : p;
+  }
+  const n = sketch(w * 2, h * 2); n.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(out.buffer), w * 2, h * 2), 0, 0);
+  return n;
+}
+function sharpen(p, enough = () => true) {
+  const plain = CanvasRenderingContext2D.prototype.drawImage;
+  p.drawImage = function (c, a, b, w, h, x, y, dw, dh) {
+    const f = c.finer && enough() ? finerOf(c) : null;
+    if (dw !== undefined) return f ? plain.call(this, f, a * 2, b * 2, w * 2, h * 2, x, y, dw, dh) : plain.call(this, c, a, b, w, h, x, y, dw, dh);
+    if (f) return plain.call(this, f, a, b, w ?? c.width, h ?? c.height);
+    return w === undefined ? plain.call(this, c, a, b) : plain.call(this, c, a, b, w, h);
+  };
+  return p;
+}
 function glowArt(r, color, squash = 1) {
   const key = `${r}${color}${squash}`;
   if (!glowCache.has(key)) {

@@ -39,14 +39,14 @@ const View = (() => {
   }
   const EDGE = -34;                                      // the last row of trees; past it, mountains and sky
   function drawGround(near = World.ground, ox = 0, oy = 0, edge = World.indoors ? 0 : World.roofed ? -1e9 : EDGE, behind = World.indoors ? h => rect(g, 0, 0, W, h + 1, '#120c1c') : backdrop) {   // ox, oy: where this picture of the ground lies in the world
-    const blurred = soft(near), { width, height } = near, step = Q > 2 ? 2 / Q : 1 / Q;
+    const blurred = soft(near), fine = Q > 1 ? finerOf(settle(near)) : near, m0 = fine.width / near.width, { width, height } = near, step = Q > 2 ? 2 / Q : 1 / Q;
     const horizon = Y(edge); let top = 0;
     if (edge > -1e9 && horizon > 0) { top = Math.floor(horizon * Q) / Q; behind?.(horizon); }
     g.imageSmoothingEnabled = true;
     for (let y = top; y < H; y += step) {
       const k = (y + step / 2 - sky0) / (mid - sky0), at = Math.abs(fy - far * (1 / k - 1) - oy), wy = Math.max(0, at < height ? at : 2 * height - 1 - at), left = fx - hx / k - ox, wide = W / k, close = k > .82;
       if (close && g.imageSmoothingEnabled) g.imageSmoothingEnabled = false;
-      const [c, m] = close ? [near, 1] : [blurred, 2], row = close ? Math.floor(wy) : Math.min(c.height - 1, wy / m);
+      const [c, m] = close ? [fine, 1 / m0] : [blurred, 2], row = close ? Math.floor(wy * m0) : Math.min(c.height - 1, wy / m);
       const from = Math.max(0, left), to = Math.min(width, left + wide), a = (from - left) * k, b = (to - left) * k;
       if (to > from) g.drawImage(c, from / m, row, (to - from) / m, 1, a, y, b - a, step);
       if (a > 0) g.drawImage(c, 0, row, 1, 1, 0, y, a + 1 / Q, step);                                          // trails and forest run on past the edges
@@ -72,6 +72,7 @@ const View = (() => {
     }
     const p = (y, h) => [X(x, y), Y(y, h)]; g.fillStyle = `rgba(14,8,28,${shade})`; g.beginPath(); for (const q of [p(y0, 0), p(y0 + c.width, 0), p(y0 + c.width, c.height), p(y0, c.height)]) g.lineTo(...q); g.fill();
   }
+  const wide = c => c.width / (c.fine || 1), high = c => c.height / (c.fine || 1);      // sheets hold two pixels for each one of the art
   let range;
   function backdrop(horizon) {
     const w = Math.ceil(W) + 160, h = 150;
@@ -101,15 +102,20 @@ const View = (() => {
 
   /* ---------- upright pictures ---------- */
   function board(c, left, top, y, { dx = 0, iy = y, z = 0 } = {}) {   // left, top: where the picture sits in the flat world; iy: its own ground line
-    const k = s(y - z), foot = Y(y - z), mx = X(left + dx + c.width / 2, y - z), a = snap(mx - c.width * k / 2), b = snap(mx + c.width * k / 2), t = snap(foot + (top - iy) * k), u = snap(foot + (top - iy + c.height) * k);
+    const k = s(y - z), foot = Y(y - z), mx = X(left + dx + wide(c) / 2, y - z), a = snap(mx - wide(c) * k / 2), b = snap(mx + wide(c) * k / 2), t = snap(foot + (top - iy) * k), u = snap(foot + (top - iy + high(c)) * k);
     if (b > 0 && a < W && u > 0 && t < H) g.drawImage(c, a, t, b - a, u - t);
   }
   // Moving or glowing things paint themselves flat on a sheet of their own; the sheet is then stood up in the world.
-  const sheets = new WeakMap();
-  function onSheet(id, [left, top, w, h], paint) {
+  const sheets = new WeakMap(), FLICKER = 12, ALIVE = 24;
+  function sheet(w, h) { const c = sketch(w * 2, h * 2); c.fine = 2; sharpen(c.getContext('2d')).imageSmoothingEnabled = false; return c; }
+  // rate: how often a second it is painted again, each at its own moment. It still moves on every frame, and that is what the eye sees.
+  function onSheet(id, [left, top, w, h], paint, rate) {
     let c = sheets.get(id);
-    if (!c || c.width !== w || c.height !== h) sheets.set(id, c = sketch(w, h));
-    const p = c.getContext('2d'), screenG = g; p.setTransform(1, 0, 0, 1, 0, 0); p.clearRect(0, 0, w, h); p.translate(-left, -top); p.imageSmoothingEnabled = false; p.glows = [];
+    if (!c || wide(c) !== w || high(c) !== h) { sheets.set(id, c = sheet(w, h)); c.phase = Math.random(); }
+    const beat = rate && Math.floor(now * rate + c.phase);
+    if (rate && c.beat === beat) return c;
+    c.beat = beat;
+    const p = c.getContext('2d'), screenG = g; p.setTransform(1, 0, 0, 1, 0, 0); p.clearRect(0, 0, c.width, c.height); p.setTransform(2, 0, 0, 2, -left * 2, -top * 2); p.imageSmoothingEnabled = false; p.glows = [];
     g = p; try { paint(p); } finally { g = screenG; }
     return c;
   }
@@ -119,10 +125,13 @@ const View = (() => {
     for (const [x, gy, r, color, a, squash] of c.getContext('2d').glows) { g.globalAlpha = a * alpha; const n = (r * 2 + 1) * k; g.drawImage(glowArt(r, color, squash), X(x + left + dx, y) - n / 2, foot + (gy + top - iy) * k - n / 2, n, n); }
     g.globalAlpha = alpha; g.globalCompositeOperation = 'source-over';
   }
-  function live(id, box, y, paint, at) { const c = onSheet(id, box, paint); board(c, box[0], box[1], y, at); shine(c, box[0], box[1], y, at); }
+  function live(id, box, y, paint, at, rate) { const c = onSheet(id, box, paint, rate); board(c, box[0], box[1], y, at); shine(c, box[0], box[1], y, at); }
 
   // Someone standing at x, y; the box is the room their picture needs around their feet.
-  function stand(id, x, y, [l, t, w, h], paint) { const ix = Math.round(x), iy = Math.round(y); live(id, [ix + l, iy + t, w, h], y, paint, { dx: x - ix, iy }); }
+  function stand(id, x, y, [l, t, w, h], paint) { 
+    const k = s(y), a = X(x, y), foot = Y(y); if (a + (l + w + 9) * k < 0 || a + (l - 9) * k > W || foot + (t - 9) * k > H || foot + (t + h + 9) * k < 0) return;
+    const ix = Math.round(x), iy = Math.round(y); live(id, [ix + l, iy + t, w, h], y, paint, { dx: x - ix, iy }, ALIVE);
+  }
 
   /* ---------- solid things ---------- */
   const solids = new WeakMap();
@@ -132,7 +141,7 @@ const View = (() => {
       const img = p.getImageData(0, 0, c.width, c.height), d = img.data;
       if (open) d.fill(0, open[0] * c.width * 4, (c.height - open[1]) * c.width * 4);      // stalls: nothing between the roof and the counter
       for (let x = 0; x < c.width; x++) for (let y = 0, seen = 0; y < c.height; y++) { const i = (y * c.width + x) * 4; if (d[i + 3] < 200) { d[i + 3] = 0; continue; } const shade = seen++ < 2 ? .96 : .56; d[i] *= shade; d[i + 1] *= shade; d[i + 2] *= shade + .06; }
-      p.putImageData(img, 0, 0); solids.set(c, n);
+      p.putImageData(img, 0, 0); solids.set(c, settle(n));
     }
     return solids.get(c);
   }
@@ -158,6 +167,7 @@ const View = (() => {
       else { planks(p, 0, 0, D, wall, walls, style); pane(p, window, D > 24 && wall < 60 ? shutter : '', false); windowLit(on.getContext('2d'), window, 1); snowRoof(r.getContext('2d'), 0, roof, D + 6, roof, tiles, 0, seed + 3); }
       p.fillStyle = 'rgba(16,14,52,.34)'; p.fillRect(0, 0, D, wall);
       const left = sketch(r.width, r.height), l = left.getContext('2d'); l.drawImage(r, 0, 0); l.globalCompositeOperation = 'source-atop'; l.fillStyle = 'rgba(20,30,84,.42)'; l.fillRect(0, 0, 99, 99);
+      for (const c of [w, on, r, left]) settle(c);
       skins.set(h, { wall: w, on, right: r, left });
     }
     return skins.get(h);
@@ -168,13 +178,13 @@ const View = (() => {
     const { wall, roof, hip } = h.shape, eave = hip ? wall - 3 : 999, lift = roof - tilt * depth(h) / 2;
     const place = up => { const t = Math.max(0, Math.min(1, (up - eave) / roof)), z = t * depth(h) / 2; return [Y(h.base - z, up <= eave ? up : eave + t * lift + Math.max(0, up - eave - roof)), z]; };
     const split = Math.max(0, Math.round(h.base - top - eave));
-    const strip = (r, n) => { const [y0, z] = place(h.base - top - r), [y1] = place(h.base - top - r - n), a = snap(X(left, h.base - z)), t = snap(y0); g.drawImage(c, 0, r, c.width, n, a, t, snap(X(left + c.width, h.base - z)) - a, snap(y1) - t); };
-    for (let r = 0; r < Math.min(split, c.height); r++) strip(r, 1);
-    if (split < c.height) strip(split, c.height - split);
+    const strip = (r, n) => { const [y0, z] = place(h.base - top - r), [y1] = place(h.base - top - r - n), a = snap(X(left, h.base - z)), t = snap(y0), f = c.fine || 1; g.drawImage(c, 0, r * f, c.width, n * f, a, t, snap(X(left + wide(c), h.base - z)) - a, snap(y1) - t); };
+    for (let r = 0; r < Math.min(split, high(c)); r++) strip(r, 1);
+    if (split < high(c)) strip(split, high(c) - split);
   }
   function house(o, levels, time) {
     const h = o.house, { wall, roof, hip, slope = .42, over: out = hip ? 7 : 5, drop = out * roof / (h.w / 2) } = h.shape || {}, level = o.level(levels), alpha = g.globalAlpha, sides = h.sides = [];
-    const box = [o.artX, o.artTop, o.art.width, o.art.height], face = onSheet(o, box, p => { p.drawImage(o.art, box[0], box[1]); if (o.glow) o.glow(level); else homeLit(h, level, time); });
+    const box = [o.artX, o.artTop, o.art.width, o.art.height], face = onSheet(o, box, p => { p.drawImage(o.art, box[0], box[1]); if (o.glow) o.glow(level); else homeLit(h, level, time); }, FLICKER);
     if (!h.shape) { thick(o.art, box[0], box[1], h.base, h.deep, h.open || [28, 24]); board(face, box[0], box[1], h.base); }
     else {
       const look = skin(h), D = depth(h), x0 = h.x, x1 = h.x + h.w, P = (x, z, up) => [X(x, h.base - z), Y(h.base - z, up)], half = h.w / 2, cx = h.x + half;
@@ -203,14 +213,15 @@ const View = (() => {
 
   function object(o, levels, time) {
     if (o.gone?.()) return;
+    if (o.art) settle(o.art);
     if (o.house) return house(o, levels, time);
     if (o.deep && o.art) thick(o.art, o.artX ?? o.x, o.artTop ?? o.top, o.y, o.deep, o.open);
-    if (o.still) board(o.art, o.x, o.top, o.y); else live(o, [o.x, o.top, o.w, o.h], o.y, () => o.draw(levels, time));
+    if (o.still) board(o.art, o.x, o.top, o.y); else live(o, [o.x, o.top, o.w, o.h], o.y, () => o.draw(levels, time), undefined, FLICKER);
   }
   function sees(o) {                                     // is any of it on the screen?
     const k = s(o.y), a = X(o.x, o.y), foot = Y(o.y), t = foot + (o.top - o.y) * k;
     return a < W && a + o.w * k > 0 && t - (o.house ? 34 : o.deep || 0) < H && foot + (o.top + o.h - o.y) * k > 0 && o.y > EDGE - 8;
   }
   const dot = (x, y, w, h, c, up = 0) => { const k = s(y); g.fillStyle = c; g.fillRect(snap(X(x, y)), snap(Y(y, up)), Math.max(1 / Q, snap(w * k)), Math.max(1 / Q, snap(h * k))); };
-  return { along, look, shoot, picture, stand, house, s, X, Y, ground, local, drawGround, plane, haze, board, live, front, object, sees, onSide, dot, get x() { return fx; }, get y() { return fy; } };
+  return { along, look, shoot, picture, sheet, stand, house, s, X, Y, ground, local, drawGround, plane, haze, board, live, front, object, sees, onSide, dot, get x() { return fx; }, get y() { return fy; } };
 })();

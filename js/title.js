@@ -1,6 +1,6 @@
 'use strict';
 const canvas = document.getElementById('game');
-let g = canvas.getContext('2d');                          // view.js points this at a sheet while something paints itself
+let g = sharpen(canvas.getContext('2d'), () => Q > 1);                          // view.js points this at a sheet while something paints itself
 const controlsEl = document.getElementById('controls');
 const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -20,6 +20,7 @@ function applySettings() {
 const { stage } = Surprises;
 
 /* ---------- layout: whole-number scaling, so every art pixel stays square ---------- */
+let sharpest = 9;                                           // slower computers get fewer real pixels; see easeOff
 let W, H, S, Q, css, L, village, layers, sceneTime = 8;
 const logo = makeLogo();
 function layout() {
@@ -29,7 +30,7 @@ function layout() {
   S = wide ? fit(400, 225) : fit(180, 240);
   if (wide && S / dpr < 2) S = fit(320, 180);                 // small screens: buttons must stay big enough to tap
   W = Math.ceil(dw / S); H = Math.ceil(dh / S); css = S / dpr;
-  Q = 1; for (let n = 2; n <= S; n++) if (S % n === 0 && W * H * n * n < 5.5e6) Q = n;                          // real pixels per art pixel, so depth can be smoother than the art
+  Q = 1; for (let n = 2; n <= Math.min(S, sharpest); n++) if (S % n === 0 && W * H * n * n < 5.5e6) Q = n;                          // real pixels per art pixel, so depth can be smoother than the art
   canvas.width = W * Q; canvas.height = H * Q; g.setTransform(Q, 0, 0, Q, 0, 0); g.imageSmoothingEnabled = false;
   canvas.style.width = W * css + 'px'; canvas.style.height = H * css + 'px';
   const ground = wide ? H - 42 : Math.max(134, Math.round(H * .56));
@@ -110,6 +111,7 @@ function updateLights(dt) {
 let screen = 'title', controls = [];
 const PANEL_W = 168;
 function open(next, focusId) {
+  if (next === 'village' && Game.visiting && !Game.visiting.over && !['fight', 'whistle'].includes(Game.visiting.id)) return Game.comeBack();      // a calendar door leads back to the calendar
   screen = next;
   buildControls();
   canvas.style.cursor = '';
@@ -125,7 +127,7 @@ function describeControls() {
     const sign = [
       { id: 'new', label: 'New Game', click: () => { Sound.play('select'); if (Game.saved) open('restart'); else Game.begin(); } },
       { id: 'continue', label: 'Continue', note: Game.saved ? '' : 'no saved game yet', disabled: !Game.saved, click: () => { if (Game.saved) { Sound.play('select'); Game.begin(Game.saved); } } },
-      { id: 'night', label: 'Snowmen!', click: () => { Sound.play('select'); Game.midnight(); } },
+      { id: 'calendar', label: 'Play Now!', click: () => { Sound.play('select'); Surprises.stop(); Advent.arrive(); open('calendar', 'sled'); } },
       { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } },
     ].map((c, i) => ({ ...c, board: true, x: x + [0, 3, -2, 2][i], y: top + i * 20, w, h }));
     const scene = [...Life.controls(), ...village.map((v, i) => ({ id: 'light' + i, label: `Light the ${BUILDINGS[i].name}`, pressed: () => lit[i].on, click: () => setLight(i, !lit[i].on), place: () => onScreen(v.x, v.y, v.w, v.h, v.base) })),
@@ -134,13 +136,14 @@ function describeControls() {
       { id: 'cat', label: 'Pet the cat', click: () => { happyUntil = now + 1.8; Sound.play('meow'); if (++pets % 3 === 0) Surprises.start('kitten'); }, x: L.signX + 21, y: L.signBase - 15, w: 18, h: 17 }];
     return [...sign, ...scene.map(c => c.place ? seen(c) : c)];
   }
-  if (!PANELS[screen]) return Game.controls();
+  if (!PANELS[screen]) return screen === 'dread' ? Dread.controls() : screen === 'calendar' ? Advent.controls() : Game.controls();
   const { rows = () => [], buttons } = PANELS[screen], list = rows(), lines = linesOf(screen);
   const h = 29 + list.length * 18 + lines.length * 11 + buttons.length * 21, x = (W - PANEL_W) >> 1, y = (H - h) >> 1, first = y + 24 + lines.length * 11;
   L.panel = { x, y, w: PANEL_W, h };
   return [...list.map((r, i) => ({ ...r, row: true, x: x + 8, y: first + i * 18, w: PANEL_W - 16, h: 16 })),
     ...buttons.map((c, i) => ({ ...c, board: true, x: x + 34, y: first + 5 + list.length * 18 + i * 21, w: PANEL_W - 68, h: 16 }))];
 }
+const goHomeAwake = () => { Dread.leave(); Advent.played('dread'); Advent.arrive(); open('calendar', 'dread'); };
 const back = { id: 'back', label: 'Back', click: closePanel };
 const linesOf = name => { const { lines = [] } = PANELS[name]; return typeof lines === 'function' ? lines() : lines; };
 const PANELS = {
@@ -163,16 +166,24 @@ const PANELS = {
   } },
   midnight: { title: 'One minute to midnight', lines: ['The snowmen look closer', 'than they did before.'], buttons: [
     { id: 'stay', label: 'Stay up', click: () => { Sound.play('select'); Game.midnight(); } }, { id: 'back', label: 'Not tonight', click: closePanel }] },
+  dreadask: { title: 'He Sees You', lines: ['He only sees you when you', 'are AWAKE. Shut your eyes', 'and you can see sounds.', 'Very scary. Best in the dark.'], buttons: [
+    { id: 'brave', label: "I'm not scared", click: () => { Sound.play('select'); Dread.start(); } }, { id: 'back', label: 'I am scared', click: closePanel }] },
+  dreadpause: { title: 'Holding your breath', buttons: [{ id: 'resume', label: 'Keep going', click: closePanel }, { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } }, { id: 'leave', label: 'Give up', click: () => { Sound.play('select'); goHomeAwake(); } }] },
+  dreadover: { get title() { return Dread.result.title; }, lines: () => Dread.result.lines, buttons: [{ id: 'again', label: 'Again!', click: () => { Sound.play('select'); Dread.start(); } }, { id: 'home', label: 'Go home', click: closePanel }] },
   nightover: { get title() { return Night.result.title; }, lines: () => Night.result.lines, get buttons() {
     return [{ id: 'again', label: Night.result.won ? 'Next night' : 'Try again', click: () => { Sound.play('select'); Game.midnight(Night.result.won ? Night.n + 1 : 1); } }, { id: 'home', label: 'Go home', click: closePanel }];
   } },
-  menu: { title: 'Paused', get buttons() { return Night.on ? [{ id: 'resume', label: 'Keep going', click: closePanel }, { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } }, { id: 'leave', label: 'Give up', click: () => { Sound.play('select'); Game.goHome(); } }] : [
+  menu: { title: 'Paused', get buttons() { return Night.on || Game.visiting ? [{ id: 'resume', label: 'Keep going', click: closePanel }, { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } }, { id: 'leave', label: 'Give up', click: () => { Sound.play('select'); Game.leave(); } }] : [
     { id: 'resume', label: 'Keep playing', click: closePanel }, { id: 'map', label: 'Map', click: () => Game.openMap() },
     { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } }, { id: 'leave', label: 'Save and leave', click: () => { Sound.play('select'); Game.leave(); } }]; } },
 };
 function closePanel() {
   const from = screen; Sound.play('select');
   if (from === 'nightover') Game.goHome();
+  else if (from === 'dreadpause') open('dread');
+  else if (from === 'dreadover') goHomeAwake();
+  else if (from === 'dreadask') open('calendar', 'dread');
+  else if (from === 'settings' && Dread.on) open('dreadpause', 'settings');
   else if (['menu', 'shop', 'midnight'].includes(from)) open('village');
   else open(from === 'settings' && Game.active ? 'menu' : 'title', from === 'settings' ? 'settings' : 'new');
 }
@@ -211,6 +222,8 @@ canvas.addEventListener('mousedown', e => e.preventDefault());   // a click besi
 addEventListener('pointerdown', () => Sound.start());
 addEventListener('keydown', e => {
   Sound.start();
+  if (Dread.on && Dread.key(e)) return;
+  if (screen === 'calendar' && Advent.key(e)) return;
   if (Game.key(e)) return;
   if (e.key === 'Escape' && PANELS[screen]) return closePanel();
   const step = { ArrowDown: 1, ArrowUp: -1, ...(controls.some(c => c.range) ? {} : { ArrowRight: 1, ArrowLeft: -1 }) }[e.key];
@@ -303,8 +316,18 @@ function drawSparks() {                                   // foot: the ground li
 }
 
 let last = performance.now(), calmed = false;
+// If frames keep coming late, draw fewer real pixels instead of stuttering. Never below 2, where the finer art still shows.
+const pacing = { late: 0, seen: 0 };
+function easeOff(gap) {
+  if (gap <= 0 || gap > 150 || document.hidden) { pacing.late = pacing.seen = 0; return; }        // a hidden or just opened page says nothing about speed
+  pacing.seen++; if (gap > 24) pacing.late++;
+  if (pacing.seen < 150) return;
+  const slow = pacing.late > 75; pacing.late = pacing.seen = 0;
+  if (slow && Q > 2) { sharpest = Q - 1; layout(); }
+}
 function frame(ms) {
   const dt = Math.max(0, Math.min(.1, (ms - last) / 1000));   // the first frame can be stamped before the page's own clock
+  if (last) easeOff(ms - last);
   last = ms; now += dt;
   if (!settings.calm) sceneTime += dt;
   if (settings.calm) Life.lightsAt(44).forEach((on, i) => { if (!calmed) lit[i].on = on; });
@@ -313,7 +336,7 @@ function frame(ms) {
   for (const c of controls) if (c.pressed) { const v = String(c.pressed()); if (c.el.getAttribute('aria-pressed') !== v) c.el.setAttribute('aria-pressed', v); }
 
   frameTime = dt;
-  if (Game.active) Game.frame(dt, sceneTime); else drawTitleScene(dt);
+  if (Dread.on) Dread.frame(dt); else if (Game.active) Game.frame(dt, sceneTime); else drawTitleScene(dt);
   if (PANELS[screen]) drawPanel();
   requestAnimationFrame(frame);
 }
@@ -343,6 +366,7 @@ function drawTitleScene(dt) {
   // In the snow globe the snow stays behind the glass; otherwise it falls in front of the sign too.
   if (Surprises.kind === 'globe') { snowfall(sceneTime); Surprises.drawGlobe(); }
   if (screen === 'title') drawTitle(sceneTime);
+  if (screen === 'calendar') { g.restore(); Advent.draw(sceneTime); return; }
   if (Surprises.kind !== 'globe') snowfall(sceneTime);
   g.restore();
 }
