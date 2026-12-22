@@ -532,6 +532,10 @@ function cakeSmall(g, x, y) {
 const LOOKS = {
   ranger: { coat: '#4f6b3a', light: '#6b8a4c', skin: '#b97a52', scarf: '#e08a45', hat: '#6b4632', trim: '#e0ad72', bag: '#844c30' },
   miner: { coat: '#4a6f8c', light: '#6590ad', skin: '#7a4a34', scarf: '#8ff0e0', hat: '#ffc75c', trim: '#fff3c4', bag: '#844c30' },
+  marlow: { coat: { c: '#26345e', t: '#ffd86b' }, light: '#3f5590', skin: '#8a5638', scarf: '#d2433f', beard: '#eceff5', hair: '#dfe5f0', hat: { shape: 'peak', c: '#26345e', t: '#ffd86b' } },
+  posy: { coat: '#4a5a6c', light: '#66788c', skin: '#e0a57c', scarf: '#d2433f', apron: '#8a5a3c', hair: '#c2553d', hat: { shape: 'peak', c: '#5b3a4a', t: '#c98a52' } },
+  quill: { coat: '#6b5a3c', light: '#8f7a52', skin: '#f0c4a0', scarf: '#4fa36b', hair: '#dfe5f0', bag: '#844c30', hat: { shape: 'flaps', c: '#8a5638', t: '#f7e6c8' } },
+  tuck: { child: true, coat: '#d8708f', light: '#ff9ab8', skin: '#7a4a34', scarf: '#ffd86b', hat: { shape: 'peak', c: '#3f86a8', t: '#ffd86b' }, extra: { shape: 'glasses', c: '#2b3558' } },
   player: { coat: '#c2553d', light: '#e07a4f', skin: '#e0a57c', scarf: '#ffd86b', hat: '#3f9a6a' },
   lamplighter: { coat: '#2f6350', light: '#417f64', skin: '#e8b48c', scarf: '#d2433f', hair: '#c9d3e4', beard: '#eceff5', hat: 'top' },
   baker: { coat: '#c9626c', light: '#e07f83', skin: '#a86c48', scarf: '#f7efe2', apron: '#fffaf0', hat: 'chef' },

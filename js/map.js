@@ -123,7 +123,7 @@ const MapView = (() => {
   }
   function controlsFor() {
     const b = box(), pick = e => () => { picked = e; Sound.play('move'); buildControls(); };
-    const tabs = [['here', { hollow: 'Village', woods: 'Woods', caves: 'Caves' }[World.id], 48], ['valley', 'Valley', 42]].map(([id, label, w], i) => ({ id, tab: id, label, board: true, pressed: () => tab === id, x: b.x + 4 + i * 53, y: b.y + 3, w, h: 14, click: () => { tab = id; picked = null; Sound.play('select'); buildControls(); } }));
+    const tabs = [['here', { hollow: 'Village', woods: 'Woods', caves: 'Caves', station: 'Station' }[World.id], 48], ['valley', 'Valley', 42]].map(([id, label, w], i) => ({ id, tab: id, label, board: true, pressed: () => tab === id, x: b.x + 4 + i * 53, y: b.y + 3, w, h: 14, click: () => { tab = id; picked = null; Sound.play('select'); buildControls(); } }));
     const list = [...tabs, { id: 'close', label: 'Close', board: true, x: b.x + b.w - 41, y: b.y + 3, w: 37, h: 14, click: Game.closeMap }];
     for (const e of entries()) { const [x, y] = spot(e, b.map), big = tab === 'valley', half = W > H ? 10 : 8; list.push({ id: e.id, entry: e, nav: true, label: nameOf(e), x: x - (big ? 22 : half), y: y - (big ? 22 : 16), w: big ? 45 : half * 2 + 1, h: big ? 30 : 19, click: pick(e) }); }
     if (canGo()) list.push({ id: 'go', label: 'Go there', board: true, x: b.info.x, y: b.info.bottom - 16, w: Math.min(b.info.w, 92), h: 15, click: () => tab === 'here' ? Game.goTo(picked) : Game.travel(picked.id) });

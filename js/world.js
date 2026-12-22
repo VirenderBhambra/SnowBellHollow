@@ -20,6 +20,10 @@ const PLACES = [   // spot = where you stand when you visit
   { id: 'gem1', area: 'caves', name: 'Rose crystal', icon: 'crystal1', spot: [500, 148], about: 'Warm to the touch, even in winter.' },
   { id: 'gem2', area: 'caves', name: 'Gold crystal', icon: 'crystal2', spot: [524, 390], about: 'The deepest crystal, and the brightest.' },
   { id: 'still', area: 'caves', name: 'Still pool', icon: 'pond', spot: [350, 330], about: 'So clear that the ceiling seems to be underneath you.' },
+  { id: 'platform', area: 'station', name: 'Platform one', icon: 'post', spot: [520, 236], about: 'There is no platform two. Nobody talks about it.' },
+  { id: 'depot', area: 'station', name: 'Ticket hall', icon: 'cabin', spot: [258, 294], about: 'Warm stove, cold tea, very old sandwiches.' },
+  { id: 'signal', area: 'station', name: 'Signal box', icon: 'tower', spot: [604, 356], about: 'Every wagon in the valley is steered from up there.' },
+  { id: 'turntable', area: 'station', name: 'The turntable', icon: 'glade', spot: [206, 438], about: 'Dot lives here. She likes going round.' },
   { id: 'nook', area: 'caves', name: "Nutmeg's nook", icon: 'bell', spot: [606, 266], about: 'Hidden behind the crystal wall. Somebody has been napping here.' },
 ];
 // at = place on the valley map (0 to 1), exit = where its trail leaves the village, opens = the story step that clears it
@@ -27,7 +31,7 @@ const REGIONS = [
   { id: 'hollow', name: 'Snowbell Hollow', at: [.5, .52], opens: 0, about: 'Home. The lights of the village can be seen from every trail.' },
   { id: 'woods', name: 'Frostpine Woods', at: [.33, .15], opens: 6, exit: [400, 98], sign: [426, 118], about: 'Tall pines, fresh tracks and the longest sled run in the valley.' },
   { id: 'caves', name: 'Crystal Caves', at: [.86, .3], opens: 12, exit: [706, 304], sign: [684, 288], about: 'Something glitters deep inside the mountain.' },
-  { id: 'station', name: 'Snowbell Station', at: [.6, .87], exit: [390, 506], sign: [412, 490], about: 'The night train stops here.' },
+  { id: 'station', name: 'Snowbell Station', at: [.6, .87], opens: 18, exit: [390, 506], sign: [418, 486], about: 'The night train stops here.' },
   { id: 'lake', name: 'Silver Lake', at: [.13, .62], exit: [62, 294], sign: [86, 278], about: 'Wide, quiet and full of stars.' },
 ];
 
@@ -67,7 +71,7 @@ const World = (() => {
       WIDTH: 768, HEIGHT: 560, start: [152, 402], water: (x, y) => ellipse(x, y, [592, 422, 72, 32]), square: [396, 298, 88, 42], cobbled: true,
       paths: [[[400, 0], [400, 130], [452, 186], [452, 270]], [[470, 298], [560, 304], [768, 304]], [[392, 330], [386, 420], [392, 560]], [[320, 298], [200, 296], [0, 296]],
         [[152, 394], [214, 396], [214, 340], [208, 298]], [[232, 226], [236, 296]], [[339, 212], [346, 276]], [[497, 220], [474, 274]], [[604, 234], [602, 304]], [[298, 366], [344, 326]], [[600, 304], [596, 392]], [[396, 356], [480, 382]]],
-      exits: { woods: { at: [400, 98], dir: [0, -1], arrive: [400, 134] }, caves: { at: [690, 304], dir: [1, 0], arrive: [664, 304] } },
+      exits: { woods: { at: [400, 98], dir: [0, -1], arrive: [400, 134] }, caves: { at: [690, 304], dir: [1, 0], arrive: [664, 304] }, station: { at: [390, 500], dir: [0, 1], arrive: [391, 468] } },
       houses: [['workshop', 184, 226, 1], ['post', 304, 208, 2], ['tower', 474, 214, 3], ['granny', 562, 228, 4], ['stall', 268, 356, null], ['home', 112, 390, 0]],
       pines: [[96, 150], [124, 164], [152, 146], [176, 158], [292, 138], [318, 128], [346, 142], [536, 150], [562, 136], [592, 154], [624, 140], [654, 160], [682, 190], [672, 212], [90, 334], [88, 364], [700, 356], [690, 392], [686, 440], [694, 476], [660, 490], [628, 494], [556, 490], [262, 494], [322, 492], [340, 470]],
       bushes: [[186, 238], [276, 236], [366, 220], [466, 222], [526, 222], [556, 238], [650, 238], [106, 398], [198, 386], [250, 372], [512, 330], [524, 334], [566, 340], [660, 402], [418, 134], [380, 118], [530, 172], [440, 160], [92, 312], [128, 312], [540, 470], [410, 480]],
@@ -108,9 +112,22 @@ const World = (() => {
       houses: [], pines: [], bushes: [], furnish: furnishCaves,
       props: [['timber', 178, 212], ['timber', 446, 196], ['picks', 120, 316], ['crates', 176, 312], ['barrels', 92, 312], ['shrooms', 270, 318, 0], ['shrooms', 420, 300, 1], ['shrooms', 160, 158, 0], ['shrooms', 548, 162, 1], ['shrooms', 480, 392, 0], ['shrooms', 580, 268, 1], ['picks', 556, 400], ['shrooms', 330, 330, 1], ['crates', 466, 154]],
     },
+    station: {
+      WIDTH: 768, HEIGHT: 556, start: [384, 138], water: () => 9, square: [326, 326, 62, 27], cobbled: true, deck: [408, 206, 304, 40],
+      paths: [[[384, 0], [384, 250], [352, 306]], [[0, 190], [768, 190]], [[258, 292], [300, 316]], [[380, 326], [470, 356], [604, 360], [690, 372]], [[290, 344], [244, 372], [206, 442]], [[470, 356], [440, 424], [470, 470]]],
+      exits: { hollow: { at: [384, 100], dir: [0, -1], arrive: [384, 138] } },
+      houses: [['depot', 196, 288, null], ['signal', 580, 346, null]],
+      props: [['watertower', 262, 172], ['clockpost', 414, 262], ['timetable', 500, 262], ['bench', 500, 224], ['bench', 600, 224], ['trolley', 548, 240], ['trunk', 690, 236], ['crates', 652, 222], ['sacks', 626, 240], ['gifts', 470, 264],
+        ['casetree', 326, 330], ['lost', 176, 304], ['cane', 238, 294], ['cane', 278, 294], ['bench', 216, 304], ['bench', 270, 360], ['bench', 386, 358], ['market', 428, 318, 0], ['barrels', 334, 276], ['postbox', 352, 268],
+        ['wagon', 540, 406, 1], ['wagon', 664, 406, 2], ['wagon', 566, 452, 0], ['wagon', 632, 452, 3], ['buffer', 690, 452], ['barrels', 648, 346], ['crates', 562, 348], ['woodpile', 676, 340], ['stump', 428, 484], ['axe', 396, 452], ['hay', 494, 494], ['trough', 524, 496],
+        ...[288, 306, 324, 420, 438, 456, 474].map(x => ['picket', x, 172]), ...[100, 118, 136].map(x => ['fenceH', x, 330]), ['crates', 126, 392], ['barrels', 140, 436], ['sledge', 300, 430], ['birdtable', 336, 380]],
+      pines: [[96, 128], [124, 146], [156, 126], [186, 150], [214, 124], [310, 134], [336, 150], [430, 128], [456, 146], [490, 126], [522, 150], [556, 130], [590, 152], [622, 128], [656, 148], [690, 130], [88, 232], [112, 250], [142, 234], [98, 276], [128, 296], [166, 246], [92, 352], [112, 368], [104, 456], [128, 492], [166, 502], [262, 494], [292, 508], [324, 496], [352, 510], [354, 436], [560, 512], [700, 500], [446, 512], [716, 300], [698, 280], [494, 298], [520, 306], [474, 316]],
+      bushes: [[186, 300], [330, 292], [410, 144], [358, 128], [232, 156], [404, 288], [500, 322], [544, 318], [556, 300], [650, 290], [672, 306], [262, 378], [312, 382], [246, 456], [152, 356], [170, 338], [466, 470], [330, 446], [420, 382]],
+      furnish: furnishStation,
+    },
   };
   let current;
-  function makeArea(id, { WIDTH, HEIGHT, start, water, square, paths, exits, houses: HOUSES, pines: LONE_PINES, bushes: BUSHES, props: PLACED = [], cobbled, furnish, shape, floor = 'snow', ink: inks }) {
+  function makeArea(id, { WIDTH, HEIGHT, start, water, square, paths, exits, houses: HOUSES, pines: LONE_PINES, bushes: BUSHES, props: PLACED = [], cobbled, furnish, shape, deck, floor = 'snow', ink: inks }) {
   const COLS = WIDTH / CELL, ROWS = HEIGHT / CELL;
   const solid = new Uint8Array(COLS * ROWS);
   const edge = v => Math.sin(v * .045) * 7 + Math.sin(v * .021 + 2) * 6;
@@ -121,7 +138,7 @@ const World = (() => {
   };
   const inside = shape ? carved : (x, y) => x > 62 + edge(y) && x < WIDTH - 62 + edge(y + 90) && y > 100 + edge(x) && y < HEIGHT - 52 + edge(x + 200);
   const onIce = (x, y) => water(x, y) < .92;
-  const pathDistance = (x, y) => Math.min(Math.max(0, Math.hypot((x - square[0]) / square[2], (y - square[1]) / square[3]) - 1) * 40, lineDistance(paths, x, y));
+  const pathDistance = (x, y) => Math.min(Math.max(0, Math.hypot((x - square[0]) / square[2], (y - square[1]) / square[3]) - 1) * 40, lineDistance(paths, x, y), deck ? Math.hypot(Math.max(deck[0] - x, 0, x - deck[0] - deck[2]), Math.max(deck[1] - y, 0, y - deck[1] - deck[3])) : 1e9);
   const kind = (x, y) => shape && !inside(x, y) ? 'forest' : pathDistance(x, y) < 7 ? 'path' : !inside(x, y) ? 'forest' : onIce(x, y) ? 'ice' : floor;
 
   // Painting helpers shared by every area.
@@ -281,13 +298,14 @@ const World = (() => {
   }
 
   /* ---------- what makes each area its own ---------- */
+  function lampPost({ objects, block, canvasOf }, [x, b], level) {
+    const art = canvasOf(16, 56), p = art.getContext('2d'); p.translate(8 - x, 54 - b); streetLamp(p, x, b);
+    objects.push({ y: b, x: x - 34, top: b - 70, w: 68, h: 90, art, artX: x - 8, artTop: b - 54, draw: levels => { g.drawImage(art, x - 8, b - 54); streetLit([x, b], level(levels)); } });
+    block(x - 3, b - 4, 7, 5);
+  }
   const drifts = {};                                     // the snow across each trail out of the village
   function furnishHollow({ objects, block, still, signpost, drift, canvasOf, setBlock }) {
-    LAMPS.forEach(([x, b], i) => {
-      const art = canvasOf(16, 56); const p = art.getContext('2d'); p.translate(8 - x, 54 - b); streetLamp(p, x, b);
-      objects.push({ y: b, x: x - 34, top: b - 70, w: 68, h: 90, art, artX: x - 8, artTop: b - 54, draw: levels => { g.drawImage(art, x - 8, b - 54); streetLit([x, b], levels[i]); } });
-      block(x - 3, b - 4, 7, 5);
-    });
+    LAMPS.forEach((spot, i) => lampPost({ objects, block, canvasOf }, spot, levels => levels[i]));
     const [tx, tb] = TREE_AT, tall = 122, art = canvasOf(100, tall + 2), treeLights = bigTree(art.getContext('2d'), 50, tall, tall, 43, 8);
     objects.push({ y: tb, x: tx - 60, top: tb - tall - 25, w: 120, h: tall + 60, art, artX: tx - 50, artTop: tb - tall, cover: [tx - 30, tb - tall, 60], draw: (levels, time) => {
       const level = levels[LAMPS.length];
@@ -358,10 +376,45 @@ const World = (() => {
     d.set(false);
   }
 
+  const TABLE = [206, 400], crossing = { set() {} };
+  function furnishStation(kit) {
+    const { cg, objects, block, still, signpost, canvasOf, setBlock } = kit;
+    // the platform: big slabs, a white line to stand behind and a stone front
+    for (let y = 206; y < 246; y++) for (let x = 408; x < 712; x++) { const row = (y - 206) / 10 | 0, i = x + row % 2 * 9, n = noise(i / 18 | 0, row), joint = i % 18 === 0 || (y - 206) % 10 === 0; rect(cg, x, y, 1, 1, joint ? '#4f5d8c' : (y - 206) % 10 === 1 ? '#a3b2d6' : n > .7 ? '#8a9ac4' : n > .3 ? '#7b8bb8' : '#6f7fae'); }
+    rect(cg, 408, 208, 304, 3, '#f2f6ff'); rect(cg, 408, 211, 304, 1, '#4f5d8c'); rect(cg, 408, 246, 304, 6, '#3c4a7c'); for (let x = 408; x < 712; x += 13) rect(cg, x, 246, 1, 6, '#2a3664'); rect(cg, 408, 246, 304, 1, '#c3d2ee');
+    for (let i = 0; i < 60; i++) { const x = 410 + noise(i, 21) * 296, y = 213 + noise(i, 22) * 31; disc(cg, x, y, 2 + noise(i, 23) * 4, i % 2 ? SNOW.light : SNOW.mid, .45); }
+    // the lines: the main one, the siding to the turntable and the goods track beside it
+    layRails(cg, [[-1, 190], [769, 190]], 13); layRails(cg, [[236, 400], [769, 400]], 12);
+    layRails(cg, Array.from({ length: 21 }, (_, i) => { const t = i / 20; return [400 + t * 90, 400 + 46 * t * t * (3 - 2 * t)]; }).concat([[694, 446]]), 12);
+    rect(cg, 370, 180, 29, 21, '#6b4632'); for (let y = 180; y < 201; y += 4) { rect(cg, 370, y, 29, 1, '#3a2030'); rect(cg, 370, y + 1, 29, 1, '#a7683c'); }          // boards across the rails
+    for (const y of [183, 196]) { rect(cg, 370, y, 29, 1, '#c3cfe8'); rect(cg, 370, y + 1, 29, 1, '#26315a'); }
+    block(0, 180, 369, 20); block(400, 180, 368, 20);
+    crossing.set = on => setBlock(366, 176, 38, 26, on);
+    Train.furnish(kit);
+    // crossing gates, the signal and the turntable all move
+    for (const [x, b, dir] of [[362, 207, 1], [406, 177, -1]]) {
+      objects.push({ y: b, x: x - 44, top: b - 52, w: 90, h: 58, draw() {
+        const lift = Train.shut ? 0 : 1; rect(g, x - 2, b - 14, 5, 14, WOOD.line); rect(g, x - 1, b - 13, 3, 13, '#f7efe2'); rect(g, x - 1, b - 9, 3, 3, '#d2433f');
+        for (let i = 0; i < 40; i++) { const px = lift ? x + dir * i * .16 : x + dir * i, py = lift ? b - 12 - i : b - 11; rect(g, px, py, 2, 2, (i >> 2) % 2 ? '#d2433f' : '#fffaf0'); }
+        const blink = Train.shut && (settings.calm || now % .8 < .4); disc(g, x, b - 17, 3, WOOD.line); disc(g, x, b - 17, 2, blink ? '#ff5f52' : '#5a2a34'); if (blink) glow(g, x, b - 17, 14, '#ff5f52', .6);
+      } }); block(x - 3, b - 4, 7, 5);
+    }
+    objects.push({ y: 174, x: 332, top: 108, w: 44, h: 70, draw() {
+      const [x, b] = [350, 174], go = Train.mode !== 'stand' && Train.mode !== 'away'; rect(g, x - 1, b - 58, 4, 58, '#151022'); rect(g, x, b - 57, 2, 57, '#dfe5f0'); for (let j = 4; j < 56; j += 7) rect(g, x - 1, b - j, 4, 1, '#8b93ab'); rect(g, x - 2, b - 60, 6, 3, SNOW.hi);
+      for (let i = 0; i < 16; i++) { const y = b - 52 + (go ? -i * .7 : 0); rect(g, x - i, y, 1, 6, '#151022'); rect(g, x - i, y + 1, 1, 4, i > 10 && i < 13 ? '#fffaf0' : '#d2433f'); }
+      const c = go ? '#8ff08a' : '#ff5f52'; rect(g, x + 3, b - 54, 5, 7, '#151022'); rect(g, x + 4, b - 53, 3, 5, c); glow(g, x + 5, b - 50, 13, c, .6);
+    } }); block(346, 170, 8, 5);
+    const [tx, ty] = TABLE;
+    disc(cg, tx, ty, 37, '#26315a', .72); disc(cg, tx, ty, 35, '#8b93ab', .72); disc(cg, tx, ty + 1, 33, '#3c4470', .72); disc(cg, tx, ty + 2, 31, '#2c3358', .72); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; rect(cg, tx + Math.cos(a) * 34, ty + Math.sin(a) * 24, 2, 1, i % 2 ? '#c3cbe0' : '#525a7a'); }
+    objects.push({ y: ty + 14, x: tx - 34, top: ty - 60, w: 69, h: 90, draw(_, time) { drawDot(g, tx, ty + 6, Train.table + .35, true); const a = Train.table + .35; smoke(g, tx + Math.cos(a) * 8, ty - 24 + Math.sin(a) * 5, .6, 1, time, 9); } }); block(tx - 34, ty - 24, 69, 50);
+    for (const spot of [[440, 218], [570, 218], [712, 218], [360, 372], [160, 372], [528, 368], [410, 168]]) lampPost(kit, spot, () => 1);
+    still(396, 112, 22, 24, 134, p => signpost(p, 406, 134)); block(401, 129, 10, 8);
+  }
+
   const areas = Object.fromEntries(Object.entries(AREAS).map(([id, def]) => [id, makeArea(id, def)]));
   // World is whichever area you are in, plus the ways between them.
   return Object.assign(Object.create(null, Object.fromEntries(['id', 'WIDTH', 'HEIGHT', 'start', 'exits', 'houses', 'kind', 'onIce', 'free', 'clear', 'route', 'objects', 'props', 'lights', 'ground'].map(k => [k, { get: () => current[k] }]))), {
-    TREE_AT, LAMPS, GEMS, HOME: AREAS.hollow.start, PRINTS, drifts, has: id => id in areas, arrival: (id, from) => areas[id].exits[from]?.arrive || areas[id].start,
+    TREE_AT, LAMPS, GEMS, TABLE, crossing, HOME: AREAS.hollow.start, PRINTS, drifts, has: id => id in areas, arrival: (id, from) => areas[id].exits[from]?.arrive || areas[id].start,
     enter(id) { current = areas[id]; current.build(); },
   });
 })();

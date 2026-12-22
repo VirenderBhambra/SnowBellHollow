@@ -127,6 +127,9 @@ const Sound = (() => {
       if (name === 'inhale') { burst(t, .5, .09, 900, 2200, .4); burst(t + .7, .6, .13, 900, 2800, .5); }
       if (name === 'sneeze') { burst(t, .9, .5, 5000, 300); s(70, t, .35, .16, 'triangle', 48); }
       if (name === 'launch') { burst(t, 2, .5, 300, 1800, .3); s(48, t, 1.6, .08, 'triangle', 84); }
+      if (name === 'toot') { const n = [60, 65, 70, 72, 77, 82][step], own = step > 2; for (const d of own ? [0] : [0, 4, 7]) { s(n + d - 1, t, .1, own ? .1 : .05, own ? 'sine' : 'triangle', n + d); s(n + d, t + .06, .5, own ? .13 : .07, own ? 'sine' : 'triangle'); } burst(t, .4, own ? .03 : .06, 3200, 1800, .04); }     // 0-2 a train, 3-5 a tin whistle
+      if (name === 'clank') { s(43, t, .07, .12, 'square', 36); burst(t, .06, .12, 4200, 1400); burst(t + .07, .05, .07, 3000, 1000); }
+      if (name === 'chuff') { burst(t, .16, .16, 1500, 300); burst(t + .16, .12, .09, 1200, 260); }
       if (name === 'boom') { burst(t, 1, .5, 700, 60); s(45, t, .4, .25, 'sine', 28); }
       if (name === 'chime') s([72, 74, 76, 79, 81, 84, 86, 88, 91][step], t, .7, .08);
       if (name === 'hello') { s(76, t, .1, .1, 'triangle'); s(81, t + .1, .18, .1, 'triangle'); }

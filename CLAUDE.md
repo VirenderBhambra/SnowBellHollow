@@ -24,6 +24,7 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 - Old saves must keep loading: validate new save fields where game.js reads the save.
 - `Sound.play('chime', n)`: n is 0-8 only.
 - Reset the canvas transform before `outline()`.
+- The last entry of `QUESTS` is free roam: insert new story steps before it, so finished saves continue into them.
 
 ## Files (js/)
 | File | Job |
@@ -33,12 +34,13 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 | solid | `Solid.paint(parts,{yaw,size,half,top,low,rise,ink,marks,faces})` turns capsules and flat faces into a shaded pixel sprite; `crystal box drum` build faces |
 | figure, deer | 3D people (hats, coats, extras) and reindeer, built with solid |
 | props | big buildings, fences, carts |
+| train | `POSTS` (the four mail signs), `layRails`, `Train` (night train, its timetable), Dot, station furniture and buildings |
 | audio | synth music and effects |
 | life, surprises | start-screen village loop; its random big moments |
 | world | areas, `PLACES`, `REGIONS`, collision, paths (`World.route`) |
 | view | the camera: `View.shoot`, `X(x,y)`, `Y(y,height)`, `s(y)` scale, `ground()` screen to world, `plane()` flat picture at any height |
 | map, stage | map screen; village backdrop for mini-games |
-| cocoa, sled, prism, trim, wardrobe | mini-games: cocoa stall, sled run, mirror puzzle, tree decorating, clothes stall |
+| cocoa, sled, prism, mail, trim, wardrobe | mini-games: cocoa stall, sled run, mirror puzzle, night mail, tree decorating, clothes stall |
 | game | walking, villagers, `QUESTS`, HUD, saving |
 | title | start screen, menus, layout, main loop |
 

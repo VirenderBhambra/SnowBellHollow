@@ -45,6 +45,7 @@ function dressUp(l) {                                    // a look can name plai
 /* ---------- hats: h is the middle of the head, which is about 5 wide ---------- */
 const HATS = {
   pom(o, { dome, ring, ball }) { dome(); ring(1.5, 4.9, 1.2, o.t); ball(0, 6.6, 0, 2, o.pom || o.t); },
+  peak(o, { dome, ring, plate }) { dome(); for (const y of [4, 5]) plate(y, 5.6, 1, o.c, -.3); ring(2, 4.9, 1, o.t); plate(1.6, 4.4, .7, '#1c2240', 2.8); },      // for railway people
   beanie(o, { dome, ring }) { dome(); ring(1.7, 4.8, 1.35, o.t); },
   santa(o, { dome, ring, ball, rod }) { dome(); ring(1.5, 4.9, 1.4, o.t); rod([0, 3.6, 0], [2, 7.4, -1.6], 3.6, 2.2); rod([2, 7.4, -1.6], [5.6, 5, -2.6], 2.1, 1.1); ball(6.2, 3.6, -2.8, 1.8, o.t); },
   elf(o, { dome, ring, ball, rod }) { dome(); ring(1.4, 4.9, 1.1, o.t); rod([0, 3.4, 0], [0, 10.6, -1.4], 3.9, .9); ball(0, 11.4, -1.6, 1.25, GOLD); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .5; ball(Math.sin(a) * 5.4, .6, Math.cos(a) * 5.4, .8, GOLD); } },

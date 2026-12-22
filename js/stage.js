@@ -23,7 +23,7 @@ function villageStage({ rear, homes, lamps = [], props = [], trodden = () => {} 
   for (const [x, y] of lamps) { const art = sketch(16, 56), p = art.getContext('2d'); p.translate(8 - x, 54 - y); streetLamp(p, x, y); still(y, x - 8, y - 54, art, { still: false, draw: () => { g.drawImage(art, x - 8, y - 54); streetLit([x, y], 1); } }); }
   for (const [kind, x, y] of props) { const [half, up, , paint] = PROPS[kind], art = sketch(half * 2 + 7, up + 9), p = art.getContext('2d'); p.translate(half + 3 - x, up + 3 - y); paint(p, x, y, 0); still(y, x - half - 3, y - up - 3, art, { deep: DEEP[kind] }); }
   return {
-    objects, still, homes: placed,
+    objects, still, homes: placed, floor, x0,
     shadows() { layShadows(floor, objects, x0, rear); },
     draw(people, time) {                                 // people: [{ y, draw }], sorted in among the houses
       g.drawImage(back, 0, 0); View.drawGround(floor, x0, rear, rear, null);
