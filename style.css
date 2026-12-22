@@ -1,0 +1,12 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1230; }
+canvas { position: fixed; inset: 0; touch-action: none; image-rendering: pixelated; }
+#controls > * {
+  position: fixed; margin: 0; padding: 0; border: 0; background: none;
+  color: transparent; font-size: 1px; overflow: hidden; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+#controls > [aria-disabled="true"] { cursor: default; }
+#controls:focus { outline: none; }
+#controls > :focus-visible { outline: 2px solid #ffe9a8; outline-offset: 2px; }
+#controls > input { opacity: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
