@@ -24,6 +24,7 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 - Old saves must keep loading: validate new save fields where game.js reads the save.
 - `Sound.play('chime', n)`: n is 0-8 only.
 - Reset the canvas transform before `outline()`.
+- `controls()` runs before the first frame of a new screen: never take a button's place from `View` unless you aim the camera there first, or it lands away from its picture. `T.misplaced()` finds this. Test new screens with real clicks (`T.tap`), not only `T.btn`.
 - The last entry of `QUESTS` is free roam: insert new story steps before it, so finished saves continue into them.
 
 ## Files (js/)

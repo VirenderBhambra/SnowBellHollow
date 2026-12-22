@@ -17,6 +17,10 @@ window.T = {
     Game.begin(Object.assign({ area: 'hollow', x: 404, y: 333, bells: 20, quest: 6, lamps: Array(6).fill(true), seen: ['home', 'tree'], best: 14, sledFar: 0, mailBest: 0, gems: [false, false, false], closet: [], wear: { ...Wardrobe.START } }, o));
     T.adv(.3); while (screen === 'talk') T.btn('next');
   },
+  misplaced() {                                                                             // buttons that no longer lie where a fresh layout (what is drawn) puts them
+    const spot = c => [c.id, c.x, c.y, c.w, c.h].join(), fresh = describeControls().map(spot).join(' '), real = controls.map(spot).join(' ');
+    return fresh === real ? null : [screen, real, fresh];
+  },
   puzzles() {                                                                               // solve every crystal at every level using hints
     const out = [];
     for (let c = 0; c < 3; c++) for (let l = 0; l < 4; l++) {

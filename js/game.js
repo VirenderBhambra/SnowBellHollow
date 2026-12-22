@@ -464,7 +464,7 @@ const Game = (() => {
       if (e.code === 'KeyG') { if (!e.repeat) follow(); return true; }
       const onButton = document.activeElement?.closest('#controls > button');
       if (e.code === 'KeyE' || (!onButton && (e.code === 'Space' || e.code === 'Enter'))) { e.preventDefault(); if (!e.repeat) act(); return true; }
-    } else if (screen === 'talk') { if (['KeyE', 'Escape'].includes(e.code)) { if (!e.repeat) nextPage(); return true; } }
+    } else if (screen === 'talk') { if (['KeyE', 'Escape', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); if (!e.repeat) nextPage(); return true; } }
     else if (screen === 'map') { if (['KeyM', 'Escape'].includes(e.code)) { closeMap(); return true; } }
     else if (SHOWS[screen]) return SHOWS[screen].key(e);
     return false;
@@ -829,7 +829,7 @@ const Game = (() => {
     controls() {
       if (screen === 'map') return MapView.controls();
       if (SHOWS[screen]) return SHOWS[screen].controls();
-      if (screen === 'talk') return [{ id: 'next', label: `${talk.name}: ${talk.pages[talk.page]}`, ...talkBox(), click: nextPage }];
+      if (screen === 'talk') return [{ id: 'next', label: `${talk.name}: ${talk.pages[talk.page]}`, x: 0, y: 0, w: W, h: H, click: nextPage }];      // anywhere on the screen goes on
       return [{ id: 'menu', label: 'Menu', board: true, x: W - 42, y: 8, w: 36, h: 14, click: () => { Sound.play('select'); stop(); open('menu'); } },
         { id: 'map', label: 'Map', board: true, x: W - 80, y: 8, w: 32, h: 14, click: openMap },
         ...(echo ? NOTES.map(([label], i) => ({ id: 'note' + i, tone: i, label: `${label} note`, x: (W >> 1) - 66 + i * 45, y: H - 42, w: 42, h: 34, click: () => blow(i) })) : []),

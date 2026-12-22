@@ -200,6 +200,7 @@ function buildControls() {
 controlsEl.addEventListener('click', e => {
   if (e.detail && screen === 'title' && !controls.find(c => c.el === e.target)?.board && Life.greet(e.clientX / css, e.clientY / css)) e.stopPropagation();
 }, true);
+canvas.addEventListener('mousedown', e => e.preventDefault());   // a click beside the buttons must not take the keyboard away from them
 addEventListener('pointerdown', () => Sound.start());
 addEventListener('keydown', e => {
   Sound.start();
