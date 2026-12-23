@@ -2,21 +2,23 @@
 // Snowman night. Snowmen move only while you look away. They blow out the lamps, then turn your friends into snowmen.
 // game.js walks, draws and saves; this file knows the rules. Nothing here is kept but the best run.
 const Night = (() => {
-  const KEY = 'snowbell-nights', LONG = 180, SAFE = 40, REACHES = 175, WIDE = .6, HEARTS = 3, FIRE = [300, 462, 34];
+  const KEY = 'snowbell-nights', SAFE = 40, REACHES = 175, WIDE = .6, HEARTS = 3, SNOWBALLS = 5, FIRE = [300, 462, 34];
   const GUARDS = ['clove', 'wick', 'pip', 'holly', 'fern', 'juno'];                         // who stands under which lamp
   const SCARED = ['It blinked. I saw it.', 'That one was not there before.', 'Do not turn your back!', 'I am not scared. My knees are.', 'Why is it smiling?', 'I built that one. Sorry.'];
   const THAWED = ['I was cold. And handsome.', 'My nose was a carrot. Do not ask.', 'I could hear carols. In SNOW.', 'Is my hat still on? Good.', 'Ten more minutes...', 'I had such round thoughts.'];
   const RANKS = ['Slightly frosty', 'Good at screaming', 'Lamp keeper', 'Snow whisperer', 'Never blinks', 'Terror of carrots'];
-  let on = false, n = 1, t = 0, phase = '', phaseAt = 0, hearts = HEARTS, men = [], balls = [], look = 0, game = null, safeAt = 0, bellUntil = 0, bellReady = 0, throwAt = 0, beat = 0, hissAt = 0, spawnAt = 0, said = 0, warmth = 0, result = null;
+  let on = false, n = 1, long = 90, left = SNOWBALLS, frozen = [], t = 0, phase = '', phaseAt = 0, hearts = HEARTS, men = [], balls = [], look = 0, game = null, safeAt = 0, bellUntil = 0, bellReady = 0, throwAt = 0, beat = 0, hissAt = 0, spawnAt = 0, said = 0, warmth = 0, result = null;
   let best = 0; try { const v = JSON.parse(localStorage.getItem(KEY)); if (Number.isInteger(v) && v > 0) best = v; } catch { /* no record yet */ }
   const pick = list => list[Math.floor(Math.random() * list.length)], gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const lampOf = i => ({ x: World.LAMPS[i][0], y: World.LAMPS[i][1] }), lit = i => game.lamps[i];
-  const most = () => Math.min(8, 1 + n + (t > LONG / 2 ? 1 : 0)), speed = () => Math.min(80, 24 + n * 6 + t / LONG * 8), puff = () => Math.max(2.5, 10.5 - n);
+  const most = () => Math.min(8, 1 + n + (t > long / 2 ? 1 : 0)), speed = () => Math.min(80, 24 + n * 6 + t / long * 8), puff = () => Math.max(2.5, 10.5 - n);
 
   function start(night, g0) {                            // g0: what game.js lends us (me, folk, lamps, chat, say, splat, perform, over)
-    if (night === 1) hearts = HEARTS; else hearts = Math.min(HEARTS, hearts + 1);
+    if (night === 1) { hearts = HEARTS; frozen = []; } else hearts = Math.min(HEARTS, hearts + 1);
+    long = Math.min(180, 75 + night * 15); left = SNOWBALLS;
     game = g0; n = night; t = 0; phase = 'on'; men = []; balls = []; look = Math.PI / 2; result = null; bellUntil = bellReady = throwAt = beat = hissAt = 0; said = 0; warmth = Math.max(1, 4 - night); safeAt = now + 1.5; spawnAt = 5;
     GUARDS.forEach((id, i) => { const f = game.folk.find(f => f.id === id), l = lampOf(i); f.lamp = i; f.home = [[14, 6], [-14, 6], [0, 14]].map(([a, b]) => [l.x + a, l.y + b]).find(p => World.free(...p)) || [l.x, l.y + 10]; [f.x, f.y] = f.home; f.roam = 3; f.to = null; f.lines = () => [pick(SCARED)]; });
+    for (const f of game.folk.filter(f => frozen.includes(f.id))) { game.folk.splice(game.folk.indexOf(f), 1); add(undefined, undefined, f).wakes = now + 6; }   // nobody hugged them last night
     add(game.me.x + 4, game.me.y + 74);                  // one is already there, in your light
     for (let i = 1; i < Math.min(4, most()); i++) add();
     Sound.haunt(1); Sound.play('toll');
@@ -100,19 +102,19 @@ const Night = (() => {
     result = { won: false, title, lines: [`Nights survived: ${nights}`, record ? 'Your best ever!' : `Best: ${best}`, `"${RANKS[Math.min(RANKS.length - 1, nights)]}"`] };
   }
   function dawn() {
-    phase = 'dawn'; phaseAt = now; if (n > best) keep(n); const safe = friends(), bells = safe * 2;
-    for (const m of men) if (m.friend) { game.folk.push(Object.assign(m.friend, { x: m.x, y: m.y, to: null, path: null, happy: now + 3 })); game.splat(m.x, m.y - 12, 10); }
-    men = men.filter(m => !m.friend); bellUntil = Infinity; balls = []; for (let i = 0; i < 6; i++) game.lamps[i] = true;
+    phase = 'dawn'; phaseAt = now; if (n > best) keep(n); const safe = friends(), bells = safe * 2, cold = men.filter(m => m.friend).map(m => m.friend);
+    frozen = cold.map(f => f.id); for (const m of men) m.seen = true;   // whoever is still snow stays snow, until you hug them on a later night
+    bellUntil = Infinity; balls = []; for (let i = 0; i < 6; i++) game.lamps[i] = true;
     Sound.haunt(0); Sound.play('toll'); Sound.play('tree'); game.stop(); game.perform('cheer', 2.4);
-    result = { won: true, bells, title: 'Dawn!', lines: [`Nights survived: ${n}`, `Friends safe: ${safe} of ${GUARDS.length}`, ...(game.bank(bells) ? [`You earned ${bells} bells`] : [])] };
+    result = { won: true, bells, title: 'Dawn!', lines: [`Nights survived: ${n}`, `Friends safe: ${safe} of ${GUARDS.length}`, ...(cold.length ? [cold.length > 2 ? `${cold.length} are still frozen` : `Still frozen: ${cold.map(f => f.name).join(', ')}`] : []), ...(game.bank(bells) ? [`You earned ${bells} bells`] : [])] };
   }
   function keep(v) { best = v; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* not kept this time */ } }
   const friends = () => game.folk.filter(f => f.lamp !== undefined).length;
 
   /* ---------- what you can do ---------- */
   function toss(m) {
-    if (now < throwAt) return; throwAt = now + 1.6; const { me } = game; look = Math.atan2(m.y - me.y, m.x - me.x);
-    game.perform('throw', .36, m.x); Sound.play('move'); balls.push({ x0: me.x, y0: me.y, m, t: 0, takes: Math.max(.12, gap(m, me) / 260) });
+    if (now < throwAt) return; if (!left) return game.chat('No snowballs left!', game.me); throwAt = now + 1.6; left--; const { me } = game; look = Math.atan2(m.y - me.y, m.x - me.x);
+    game.perform('throw', .36, m.x); Sound.play('move'); balls.push({ x0: me.x, y0: me.y, m, t: 0, takes: Math.max(.12, gap(m, me) / 260) }); if (!left) game.chat('That was my last snowball!', me);
   }
   function light(i) {                                     // the flash knocks the head off whoever blew it out
     game.lamps[i] = true; Sound.play('light'); for (const m of men) if (Math.hypot(m.x - World.LAMPS[i][0], m.y - World.LAMPS[i][1]) < SAFE + 8) { if (m.friend) m.wakes = now + 6; else { m.dizzy = now + 6; m.again = 0; game.splat(m.x, m.y - 26, 10); } }
@@ -125,12 +127,13 @@ const Night = (() => {
   /* ---------- each frame ---------- */
   function update(dt, aim) {
     if (phase !== 'on') { if (now - phaseAt > (phase === 'dawn' ? 2.6 : 1.8)) game.over(); return; }
-    t += dt; if (t >= LONG) return dawn();
-    Sound.haunt(1 + t / LONG * 1.3); turn(dt, aim);
+    t += dt; if (t >= long) return dawn();
+    Sound.haunt(1 + t / long * 1.3); turn(dt, aim);
     const { me, folk } = game;
-    if (!said && t > .8) { said = 1; game.chat(n === 1 ? 'Was that snowman always there?' : pick(['Again?!', 'They brought friends.', 'I should have stayed in bed.']), me); }
+    if (!said && t > .8) { said = 1; game.chat(n === 1 ? 'Was that snowman always there?' : frozen.length ? `${men.find(m => m.friend).friend.name} is still out there!` : pick(['Again?!', 'They brought friends.', 'I should have stayed in bed.']), me); }
     if (said === 1 && t > 4.5 && n === 1) { said = 2; game.say('They move when you look away'); }
     if (said === 2 && t > 16) { said = 3; game.say('Lamplight keeps them out'); }
+    if (said === 3 && t > 26 && n === 1) { said = 4; if (left) game.say(`Snowballs knock heads off. You have ${left}`); }
     if (t > spawnAt && men.filter(m => !m.friend).length < most()) { add(); spawnAt = t + Math.max(5, 16 - n); }
     let near = 999;
     for (const m of [...men]) {
@@ -177,11 +180,12 @@ const Night = (() => {
     if (now < warn && phase === 'on') { const c = game.cat, x = Math.round(View.X(c.x, c.y)), y = Math.round(View.Y(c.y, 26)); rect(g, x - 3, y - 2, 7, 12, WOOD.line); rect(g, x - 2, y - 1, 5, 10, '#ffd86b'); rect(g, x - 1, y, 3, 5, '#a8323f'); rect(g, x - 1, y + 6, 3, 2, '#a8323f'); }
   }
   function drawHud(back) {                               // hearts, then a light for every friend
-    const h = HEARTS * 8, w = h + GUARDS.length * 8 + 10; back(5, 5, w, 14);
+    const h = HEARTS * 8, w = h + GUARDS.length * 8 + 32; back(5, 5, w, 14);
     for (let i = 0; i < HEARTS; i++) { if (i < hearts) heart(g, 9 + i * 8, 9); else { rect(g, 10 + i * 8, 10, 3, 2, '#4a4668'); rect(g, 11 + i * 8, 12, 1, 1, '#4a4668'); } }
     GUARDS.forEach((id, i) => { const f = game.folk.some(f => f.id === id), c = !f ? '#9fe8ff' : lit(i) ? '#ffd86b' : '#a8323f', x = 14 + h + i * 8; rect(g, x, 8, 5, 8, WOOD.line); rect(g, x + 1, 9, 3, 6, c); });
+    const x = w - 11; disc(g, x, 12, 3, left ? SNOW.shade : '#4a4668'); if (left) disc(g, x - 1, 11, 2, '#ffffff'); text(g, String(left), x + 6, 9, left ? '#ffffff' : '#a8a4c4');
   }
-  const hour = () => { const h = Math.min(5, Math.floor(t / LONG * 6)); return h ? `${h} am` : 'Midnight'; };
+  const hour = () => { const h = Math.min(5, Math.floor(t / long * 6)); return h ? `${h} am` : 'Midnight'; };
   const quest = {                                        // the same shape as a story step, so the arrow and the lights on the ground work
     tall: 52,
     trouble() { const { me } = game, m = men.filter(m => m.friend).sort((a, b) => gap(a, me) - gap(b, me))[0]; if (m) return { m, at: m, says: `Hug ${m.friend.name} back` }; const i = World.LAMPS.map((_, i) => i).filter(i => !lit(i)).sort((a, b) => gap(lampOf(a), me) - gap(lampOf(b), me))[0]; return i === undefined ? null : { at: lampOf(i), says: 'Relight the lamp' }; },
@@ -191,6 +195,6 @@ const Night = (() => {
   return {
     start, stop, update, paint, drawMan, drawOver, drawHud, beam, quest, light, ring, hug, toss, inBeam, REACHES,
     get on() { return on; }, set on(v) { on = v; }, get lost() { return on && phase === 'lost'; }, get phase() { return phase; }, get n() { return n; }, get t() { return t; }, set t(v) { t = v; }, get hearts() { return hearts; }, get men() { return men; }, get look() { return look; }, get best() { return best; }, get result() { return result; },
-    get canThrow() { return now > throwAt; }, get dark() { return phase === 'dawn' ? .8 - Math.min(1, (now - phaseAt) / 2.4) * .72 : .84 - Math.max(0, t / LONG - .85) * 1.2; },
+    get canThrow() { return left > 0 && now > throwAt; }, get left() { return left; }, get dark() { return phase === 'dawn' ? .8 - Math.min(1, (now - phaseAt) / 2.4) * .72 : .84 - Math.max(0, t / long - .85) * 1.2; },
   };
 })();

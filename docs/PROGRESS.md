@@ -2,7 +2,7 @@
 
 ## Built
 - **Start screen**: living 3D village on an endless loop (people light bulbs, cake delivery, tree lighting), animals, footprints on clicked snow, clickable objects, random surprises, random carols, settings (music, sound, calm).
-- **Village (Hollow)**: walk by click, WASD or arrows; E acts, G follows the goal, M opens the map. Villagers, cat, lamps, houses, stalls, pond.
+- **Village (Hollow)**: walk by click, WASD or arrows, or on touch screens a walking pad and an action button; E acts, G follows the goal, M opens the map. Villagers, cat, lamps, houses, stalls, pond.
 - **Frostpine Woods**: ranger camp, glowing reindeer tracks, sled run, snowball fight with Juno, spring, hidden glade.
 - **Crystal Caves**: Opal's camp, three great crystals, sleeping bear, Nutmeg's nook.
 - **Snowbell Station**: platform with the night train (after the story it leaves and returns by itself, gates close), ticket hall, signal box, goods yard, Dot the plough engine on her turntable, tree of lost luggage. People: Marlow, Posy, Quill, Tuck, Ticket the dog; Juniper the third reindeer.
@@ -13,8 +13,13 @@
 - **Night light**: every lamp, window, fire, stall, string of lights and train carriage lights the ground around it; glitter on snow and ice, eyes between the trees, lanterns on the trails and in the caves, drips on the cave lake.
 - **Map**: model of the current area and of the whole valley.
 - **Opening**: a runaway sled ride at night, a storm, a crash into the dark village. Wick needs two lines, then you run and the lamps light as you pass. About a minute from New Game to lighting the tree.
-- **Play Now! (advent calendar)**: 12 doors on the start screen, each straight into one game. The starred door of the day pays 10 bells extra. Bells won before there is a save wait in a purse for the next new game.
+- **Mini Games (advent calendar)**: 12 doors on the start screen, each straight into one game. The starred door of the day pays 10 bells extra. Bells won before there is a save wait in a purse for the next new game.
 - **He Sees You** (horror, first person, WebGL2 without libraries): you are in a dark house, five bells to find, and Santa hunts you by sight. Shut your eyes and he cannot see you, but you see sounds; keep them shut too long and you doze off. Three candles are your lives. Sound comes from where he really is.
+- **Snowman Night** (clock tower, or the Snowmen door): snowmen move only while you look away. They blow out lamps and turn friends into snowmen. Five snowballs a night; a friend still frozen at dawn starts the next night frozen until hugged; night 1 lasts 90 s, each later night 15 s more, up to 180 s. Plan: make this the core of the game, with days that prepare you for it. Difficulty of the new rules is not tuned yet.
+- **Real Christmas** (eve.js, by the computer's own date, once the big tree is lit):
+  - 24 December: the sleigh flies over the Hollow every minute or two and may drop a present (5 bells). At the candle table by the church gate you pass a flame to eight friends, midnight strikes, the sleigh crosses the church (24 bells, once a year; can be watched again that day).
+  - 25 December to 6 January: a present on your doorstep, once a year: the first piece of `Eve.TREATS` you do not own, or 60 bells.
+  - Try any date from the console: `Eve.clock = '2026-12-24T20:00'`, and `Eve.hurry()` for the sleigh. Saved as `eve` and `gift` (the year).
 - **Finer art**: people, deer, buildings and ground are drawn at twice the detail. On slow computers the game lowers its own resolution instead of stuttering.
 - **Mini-games**
   - Gift Drop: one button drops presents from the sleigh into chimneys; skip the red crosses, later some houses walk.
@@ -31,18 +36,21 @@
 0 meet Wick, 1 light six lamps, 2 decorate tree, 3 cocoa shift (Clove then gives you the shovel), 4 buy shovel (only in older saves), 5 dig north trail (woods open), 6 find Rowan, 7 follow tracks, 8 tell Rowan, 9 sled run, 10 snowball fight, 11 roll snowball through east drift, 12 find Opal (caves open), 13 wake three crystals, 14 find Nutmeg, 15 tell Opal, 16 ask Pip about the whistle, 17 whistle tune at the south drift (station opens), 18 find Marlow, 19 sort 8 mail wagons, 20 open the jingling wagon (Juniper), 21 tell Marlow, 22 free roam (must stay last).
 
 ## History (newest first)
-1. Horror house, advent calendar, Gift Drop, new opening, faster walking, finer art, faster drawing.
-2. Snowbell Church with its service; village extended east; new night lighting and small details in every area.
-3. Snowbell Station, whistle tune, night mail.
-4. Mirror puzzle in 3D, solid crystals everywhere, minimap and hovering trail names removed, two-second place names added.
-5. 3D characters, clothes stall.
-6. 3D reindeer, glowing tracks, tree decorating game, better navigation.
-7. 3D cocoa stall, map and start screen; start-screen parallax removed.
-8. 3D village, woods and caves; sled rebuilt as a behind-the-sled ride.
-9. Finer pixels, exact clicks, fuller areas, shorter dialogue.
-10. Crystal Caves, Frostpine Woods, map, first village, start screen.
+1. Christmas Eve at the church gate, sleigh flyover, present at the door.
+2. Snowman Night: limited snowballs, friends stay frozen, shorter first nights.
+3. Horror house, advent calendar, Gift Drop, new opening, faster walking, finer art, faster drawing.
+4. Snowbell Church with its service; village extended east; new night lighting and small details in every area.
+5. Snowbell Station, whistle tune, night mail.
+6. Mirror puzzle in 3D, solid crystals everywhere, minimap and hovering trail names removed, two-second place names added.
+7. 3D characters, clothes stall.
+8. 3D reindeer, glowing tracks, tree decorating game, better navigation.
+9. 3D cocoa stall, map and start screen; start-screen parallax removed.
+10. 3D village, woods and caves; sled rebuilt as a behind-the-sled ride.
+11. Finer pixels, exact clicks, fuller areas, shorter dialogue.
+12. Crystal Caves, Frostpine Woods, map, first village, start screen.
 
 ## Not built yet
+- Next: days that arm the night. Each daytime game gives one tool for Snowman Night (flask, placed mirror, Dot's plough, fairy lights, extra bell ring), with time for two or three before dusk.
 - Silver Lake: on the map as a closed region.
 - House interiors (the church has one).
 - The owner's own mini-game ideas.

@@ -127,7 +127,7 @@ function describeControls() {
     const sign = [
       { id: 'new', label: 'New Game', click: () => { Sound.play('select'); if (Game.saved) open('restart'); else Game.begin(); } },
       { id: 'continue', label: 'Continue', note: Game.saved ? '' : 'no saved game yet', disabled: !Game.saved, click: () => { if (Game.saved) { Sound.play('select'); Game.begin(Game.saved); } } },
-      { id: 'calendar', label: 'Play Now!', click: () => { Sound.play('select'); Surprises.stop(); Advent.arrive(); open('calendar', 'sled'); } },
+      { id: 'calendar', label: 'Mini Games', click: () => { Sound.play('select'); Surprises.stop(); Advent.arrive(); open('calendar', 'sled'); } },
       { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } },
     ].map((c, i) => ({ ...c, board: true, x: x + [0, 3, -2, 2][i], y: top + i * 20, w, h }));
     const scene = [...Life.controls(), ...village.map((v, i) => ({ id: 'light' + i, label: `Light the ${BUILDINGS[i].name}`, pressed: () => lit[i].on, click: () => setLight(i, !lit[i].on), place: () => onScreen(v.x, v.y, v.w, v.h, v.base) })),
@@ -204,6 +204,7 @@ function buildControls() {
       if (c.pressed) el.setAttribute('aria-pressed', c.pressed());
       el.addEventListener('click', () => { c.click(); });
     }
+    if (c.hold) el.style.touchAction = 'none';                 // a thumb rests here: the page must not take it for a scroll
     // Sliders cover only their pips so a click lands on the value under the pointer.
     const box = c.range ? { x: c.x + 84, y: c.y, w: 64, h: c.h } : c;
     Object.assign(el.style, { left: box.x * css + 'px', top: box.y * css + 'px', width: box.w * css + 'px', height: box.h * css + 'px' });
