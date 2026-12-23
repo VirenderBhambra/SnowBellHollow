@@ -2,7 +2,7 @@
 // Playing in the village: you, your cat, the villagers, the first story and the saved game.
 const Game = (() => {
   const SAVE_KEY = 'snowbell-save', WALK = 84, RUN = 128, DASH = 185, CREEP = 106, REACH = 20, LAMP_COUNT = World.LAMPS.length;
-  const FRESH = { area: 'hollow', x: World.HOME[0], y: World.HOME[1], bells: 0, quest: 0, lamps: Array(LAMP_COUNT).fill(false), seen: ['home'], best: 0, sledFar: 0, mailBest: 0, gems: World.GEMS.map(() => false), closet: [], wear: Wardrobe.START, trim: null, candles: 3 };
+  const FRESH = { area: 'hollow', x: World.HOME[0], y: World.HOME[1], bells: 0, quest: 0, lamps: Array(LAMP_COUNT).fill(false), seen: ['home'], best: 0, sledFar: 0, mailBest: 0, gems: World.GEMS.map(() => false), closet: [], wear: Wardrobe.START, trim: null, candles: 3, eve: 0, gift: 0 };      // eve, gift: the last Christmas you spent at the church gate, and the last present you unwrapped
 
   /* ---------- the story so far ---------- */
   // Each step: what to do, where the arrow points, how far above that spot it floats, and which area it is in.
@@ -30,14 +30,17 @@ const Game = (() => {
     { goal: () => 'Sort the mail at the signal box', area: 'station', tall: 74, at: () => [604, 356] },
     { goal: () => 'One wagon is jingling', area: 'station', tall: 44, at: () => [WAGON[0], WAGON[1] + 5] },
     { goal: () => 'Tell Marlow the train can go', area: 'station', at: () => spotOf('marlow') },
-    { goal: () => 'Roam, ride and play', at: () => null },
+    { goal: () => errand()?.goal || 'Roam, ride and play', at: () => errand()?.at || null },
   ];
+  // Christmas itself (eve.js) comes on top of the story, once the big tree is lit.
+  const festive = () => state.quest > 2 && !visiting && !arriving && !Night.on ? Eve.day : '', waiting = () => festive() === 'morning' && state.gift !== Eve.year;
+  const errand = () => festive() === 'eve' && state.eve !== Eve.year ? { goal: 'Midnight at the church', at: Eve.BY_TABLE } : waiting() ? { goal: 'Something is at your door', at: Eve.BY_DOOR } : null;
   const SHOVEL = { name: 'snow shovel', short: 'shovel', price: 10 };
   const ware = () => state.quest === 4 ? SHOVEL : null, saving = () => state.bells < SHOVEL.price;
   const DIG = { region: 'woods', at: [400, 98], done: 'The woods are open!' };
   // In another area the arrow points at the way out.
   const step = () => Night.on ? Night.quest : QUESTS[state.quest];
-  function questSpot() { const q = step(), spot = (q.area || 'hollow') === state.area ? q.at() : state.quest === QUESTS.length - 1 ? null : (World.exits[q.area || 'hollow'] || World.exits.hollow).at; return spot || null; }
+  function questSpot() { const q = step(), spot = (q.area || 'hollow') === state.area ? q.at() : state.quest === QUESTS.length - 1 && !errand() ? null : (World.exits[q.area || 'hollow'] || World.exits.hollow).at; return spot || null; }
   const isOpen = region => !Night.on && state.quest >= (region.opens ?? Infinity);
   const aboutRegion = r => isOpen(r) ? r.about : `${r.about} Snowed in for now.`;
   const treeLitNow = () => state.quest > 2 && (!Night.on || Night.phase === 'dawn');
@@ -101,7 +104,7 @@ const Game = (() => {
       if (!Array.isArray(s.lamps) || s.lamps.length !== LAMP_COUNT || !Array.isArray(s.seen)) return null;
       // Older saves know nothing of areas, coats or long rides.
       const area = World.has(s.area) && s.quest >= (regionOf(s.area).opens ?? Infinity) ? s.area : 'hollow';
-      return { area, candles: whole(s.candles) && s.candles < 13 ? s.candles : 3, trim: Trim.check(s.trim), sledFar: whole(s.sledFar) ? s.sledFar : 0, mailBest: whole(s.mailBest) ? s.mailBest : 0, ...Wardrobe.check(s), gems, x: s.x, y: s.y, bells: s.bells, best: s.best, quest: s.quest, lamps: s.lamps.map(v => v === true), seen: PLACES.map(p => p.id).filter(id => s.seen.includes(id)) };
+      return { area, candles: whole(s.candles) && s.candles < 13 ? s.candles : 3, eve: whole(s.eve) ? s.eve : 0, gift: whole(s.gift) ? s.gift : 0, trim: Trim.check(s.trim), sledFar: whole(s.sledFar) ? s.sledFar : 0, mailBest: whole(s.mailBest) ? s.mailBest : 0, ...Wardrobe.check(s), gems, x: s.x, y: s.y, bells: s.bells, best: s.best, quest: s.quest, lamps: s.lamps.map(v => v === true), seen: PLACES.map(p => p.id).filter(id => s.seen.includes(id)) };
     } catch { return null; }                             // no save, or not one of ours
   }
   function save() {
@@ -140,7 +143,7 @@ const Game = (() => {
     arriving = null; tell('Wick', ['One gust, and every light went OUT! My sandwich, too.', `Take my flame. RUN past the ${LAMP_COUNT} lamps to light them!`], () => { me.pose = null; advance(1); Sound.play('light'); });
   }
   /* ---------- the snowman night: played on a copy of your village (night.js has the rules) ---------- */
-  let fromTitle = false;
+  let fromTitle = false, told = '';
   /* ---------- a door of the calendar: one game, played at once on a copy of your village (advent.js has the doors) ---------- */
   let visiting = null;
   function visit(id, begin) {
@@ -170,6 +173,23 @@ const Game = (() => {
     Night.start(n, { me, folk, cat: pet, lamps: state.lamps, chat, say, splat, perform, stop, bank, over: () => open('nightover') });
     open('village');
   }
+  /* ---------- Christmas, by the real calendar ---------- */
+  function gather() {
+    stop(); arrive('hollow', Eve.YOU); titles = []; news = ''; folk = Eve.cast([...VILLAGERS, ...CONGREGATION].filter(v => v.id === 'wren' || state.quest > (regionOf(v.area || 'hollow').opens ?? 0)));
+    pet.x = me.x - 17; pet.y = me.y + 2;
+    Eve.start({ me, folk, chat, world: drawWorld, bubble: drawBubble, cheer: seconds => { cheerUntil = now + seconds; burstAt = now + .4; }, finish: goodnight }); open('eve');
+  }
+  function goodnight(seen) {
+    const first = seen && state.eve !== Eve.year; Eve.stop(); cheerUntil = 0; sparks.length = 0;
+    if (first) { state.eve = Eve.year; state.bells += 24; }
+    arrive('hollow', Eve.YOU); titles = []; open('village'); save(); if (first) say('24 bells! Now sleep. He checks.');
+  }
+  function unwrap() {
+    const treat = Eve.TREATS.find(([kind, id]) => !state.closet.includes(`${kind}:${id}`)), name = treat && Wardrobe.STOCK[treat[0]].find(p => p[0] === treat[1])[1];
+    state.gift = Eve.year; if (treat) state.closet.push(treat.join(':')); else state.bells += 60;
+    save(); splat(...Eve.DOORSTEP, 16); Sound.play('tree'); perform('cheer', 1.6);
+    tell('To you, from S.', [name ? `${name}! It fits. How does he know?` : 'You own everything. So here are 60 bells.', 'P.S. The cat was good too. Mostly.'], () => { if (treat) wear({ ...state.wear, [treat[0]]: treat[1] }); perform('cheer', 1.4); });
+  }
   function bank(bells) { if (!saved) { Advent.save(bells); return false; } saved.bells += bells; store(); return true; }
   function goHome() { Night.stop(); sparks.length = 0; if (fromTitle) { state = null; Advent.played('night'); Advent.arrive(); open('calendar', 'night'); } else begin(saved); }
   function arrive(area, spot) {                         // step into an area; everything that lives there wakes up
@@ -187,6 +207,7 @@ const Game = (() => {
     Church.candles = state.candles;
     folk = [...VILLAGERS, ...CONGREGATION].filter(v => state.quest >= (v.from || 0) && ((settled(v) && v.campArea) || v.area || 'hollow') === area).map(v => { const home = settled(v) ? v.camp : v.home; return { ...v, home, x: home[0], y: home[1], wait: Math.random() * 4, to: null, view: 'down', stride: 0, flip: home[0] > World.WIDTH / 2 }; });
     stop(); if (area === 'church') Service.enter(true);
+    Eve.reset(); if (area === 'hollow' && !news && errand() && told !== Eve.day) { told = Eve.day; news = told === 'eve' ? 'Everyone meets at the church tonight!' : 'Merry Christmas! Look by your door'; }
   }
   function travel(area, from = state.area) {
     const onward = following;
@@ -496,6 +517,10 @@ const Game = (() => {
     }
     list.push(thing(World.houses.church.art, [789, 252], 20, 'Enter', () => { Sound.play('tap'); travel('church'); }), thing(World.houses.belfry.art, [722, 250], 14, 'Look', () => chat('Two bells: Big Tom and Little Late.', [722, 200])));
     if (state.quest === 17 && !echo && !plough) list.push(thing(objectAt(390, 510), SOUTH, 26, 'Whistle', startEcho));
+    const [cx, cy] = Eve.TABLE, [gx, gy] = Eve.DOORSTEP, fallen = Eve.gift;
+    if (festive() === 'eve') list.push({ at: [cx, cy + 4], y: cy, reach: 30, box: [cx - 15, cy - 26, 32, 28], paint: Eve.table, label: 'Gather', act: gather });
+    if (fallen) list.push({ at: [fallen.x, fallen.y + 2], y: fallen.y, reach: 24, first: true, box: [Math.round(fallen.x) - 10, Math.round(fallen.y) - 20, 21, 22], paint: p => Eve.box(p, fallen.x, fallen.y), label: 'Open', act: () => { splat(fallen.x, fallen.y, 10); state.bells += 5; Sound.play('star'); chat(Eve.take(), me); say('5 bells'); save(); } });
+    if (waiting()) list.push({ at: [gx, gy + 2], y: gy, reach: 26, first: true, box: [gx - 10, gy - 20, 21, 22], paint: p => Eve.box(p, gx, gy), label: 'Unwrap', act: unwrap });
     World.LAMPS.forEach(([x, b], i) => { if (!state.lamps[i]) list.push(thing(objectAt(x, b), [x + 1, b + 1], 20, 'Light', () => lightLamp(i))); });
     const [tx, tb] = World.TREE_AT;
     list.push(thing(objectAt(tx, tb), [tx, tb + 8], 42, state.quest >= 2 ? 'Decorate' : 'Look', () => state.quest >= 2 ? startTrim() : chat('Bare and dark. It is waiting for the lamps.', me)));
@@ -684,7 +709,7 @@ const Game = (() => {
     }
     const t = fight ? 'Throw' : nearest()?.label; g.globalAlpha = .92; if (t) board(g, hit.x, hit.y, hit.w, hit.h, t); g.globalAlpha = 1;
   }
-  const SHOWS = { cocoa: Cocoa, sled: Sled, drop: Drop, prism: Prism, trim: Trim, wardrobe: Wardrobe, mail: Mail };           // mini-games that take over the screen
+  const SHOWS = { cocoa: Cocoa, sled: Sled, drop: Drop, prism: Prism, trim: Trim, wardrobe: Wardrobe, mail: Mail, eve: Eve };           // mini-games that take over the screen
   function listen() {
     Sled.listen(); Drop.listen(); Trim.listen(); Wardrobe.listen();
     canvas.addEventListener('pointerdown', e => { if (screen === 'village' && e.button === 0) { document.activeElement?.blur(); press(e); } });
@@ -776,7 +801,7 @@ const Game = (() => {
     prints = prints.filter(p => now - p.at < 14);
     if (now < cheerUntil && now > burstAt && !settings.calm) {                                      // fireworks over the tree
       burstAt = now + .7; Sound.play('boom');
-      const [tx, tb] = World.TREE_AT, x = tx + (Math.random() - .5) * 150, y = tb - 100 - Math.random() * 50, c = BULBS[Math.floor(Math.random() * 4)];
+      const [tx, tb] = Eve.on ? [Eve.YOU[0], 262] : World.TREE_AT, x = tx + (Math.random() - .5) * 150, y = tb - 100 - Math.random() * 50, c = BULBS[Math.floor(Math.random() * 4)];
       for (let i = 0; i < 48; i++) { const a = i / 24 * Math.PI, v = i < 24 ? 75 : 40; sparks.push({ x, y, foot: tb, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.4, grav: 14, life: 1 + Math.random() * .7, c }); }
     }
     if (SHOWS[screen]) { SHOWS[screen].update(dt); return; }
@@ -787,6 +812,7 @@ const Game = (() => {
     if ((!Night.on || Night.phase === 'on') && !arriving) walk(dt); brushLamps(); findWay(); treadTracks();
     if (Night.on) { Night.update(dt, hover && hoverAt > movedAt ? View.ground(...hover) : null); if (screen === 'village') folk.forEach(f => wander(f, dt)); return; }
     if (screen === 'village' && fight) updateFight(dt);
+    if (state.area === 'hollow' && festive() === 'eve') Eve.roam(me);
     if (echo) updateEcho();
     if (!state) return;                                  // you walked away from a calendar game
     if (plough) updatePlough();
@@ -812,9 +838,10 @@ const Game = (() => {
       figure(p, x + (p0.sway || 0), y + (p0.down || 0), LOOKS[f.look], { yaw: turned(f, p0.view, f.flip, turn), pose: turn ? 'wave' : p0.pose, k: turn && !settings.calm ? Math.floor(now * 7) % 2 : p0.k || 0, blink: (now + f.home[1] + x) % 3.9 < .13, carry: turn ? '' : p0.carry || '', mouth: !!p0.sing && !turn });
     }
     else {
-      const singing = treeLitNow() && (f.id === 'holly' || f.id === 'noel') && !cheer, pose = cheer ? 'cheer' : f.moving ? 'walk' : now < (f.happy || 0) ? 'wave' : 'idle';
+      const singing = !Eve.on && treeLitNow() && (f.id === 'holly' || f.id === 'noel') && !cheer, pose = cheer ? 'cheer' : f.moving ? 'walk' : now < (f.happy || 0) ? 'wave' : 'idle';
       const greets = !f.moving && !singing && !cheer && far([f.x, f.y]) < 40; if (greets) f.heading = Math.atan2(me.y - f.y, me.x - f.x);          // they turn to you when you come close
-      figure(p, x, y - (cheer ? hop : 0), LOOKS[f.look], { yaw: turned(f, f.view, f.flip, f.moving || greets), pose, k: pose === 'walk' ? Math.floor(f.stride / 21 * 8) % 8 : Math.floor(now * (pose === 'idle' ? 1.3 : 7) + f.home[0]) % 2, blink: pose === 'idle' && (now + f.home[1]) % 3.9 < .13, carry: f.id === 'wick' && !cheer ? 'pole' : singing ? 'book' : '' });
+      figure(p, x, y - (cheer ? hop : 0), LOOKS[f.look], { yaw: turned(f, f.view, f.flip, f.moving || greets), pose, k: pose === 'walk' ? Math.floor(f.stride / 21 * 8) % 8 : Math.floor(now * (pose === 'idle' ? 1.3 : 7) + f.home[0]) % 2, blink: pose === 'idle' && (now + f.home[1]) % 3.9 < .13, carry: Eve.on ? Eve.carry(f) : f.id === 'wick' && !cheer ? 'pole' : singing ? 'book' : '' });
+      if (Eve.on) { const v = Eve.bright(f.id); glow(p, x, y - 16, 21, '#ff8a2c', v * .75); glow(p, x, y - 17, 9, '#ffd86b', v * .55); }
     }
   }
   function drawKid(k) {                                  // only what shows above the wall
@@ -828,13 +855,13 @@ const Game = (() => {
   }
   function drawMe() {
     if (me.pose && now > me.pose.until) me.pose = null;
-    const x = Math.round(me.x), y = Math.round(me.y), cheer = now < cheerUntil && !me.moving, carry = (state.area === 'caves' || Night.on) && !me.pose ? 'lantern' : '';
+    const x = Math.round(me.x), y = Math.round(me.y), cheer = now < cheerUntil && !me.moving, carry = Eve.on ? 'flame' : (state.area === 'caves' || Night.on) && !me.pose ? 'lantern' : '';
     if (Night.lost) return Night.paint(g, x, y, { friend: { look: 'player' } });
     if (me.seat && me.pew) return figure(g, me.seat[0], me.seat[1] + Service.sink, LOOKS.player, { yaw: turned(me, 'up', false, false), pose: Service.mode === 'prayer' ? 'pray' : 'idle', carry: Service.mode === 'hymn' ? 'book' : '' });
     if (me.seat) return figure(g, me.seat[0], me.seat[1] - 2, LOOKS.player, { pose: 'sit', blink: now % 3.7 < .13 });
     footShadow(g, x, y);
     if (me.pose) { const { name, from } = me.pose, view = ['wave', 'reach', 'cheer', 'pray'].includes(name) ? me.view === 'up' ? 'up' : me.view : 'side'; return figure(g, x, y, LOOKS.player, { yaw: turned(me, view, me.flip, false), pose: name, k: Math.floor((now - from) * 8) % (name === 'throw' ? 3 : 4) }); }
-    if (cheer) return figure(g, x, y - (settings.calm ? 0 : Math.round(Math.abs(Math.sin(now * 7)) * 3)), LOOKS.player, { yaw: turned(me, 'down', false, false), pose: 'cheer', k: Math.floor(now * 7) % 2 });
+    if (cheer) return figure(g, x, y - (settings.calm ? 0 : Math.round(Math.abs(Math.sin(now * 7)) * 3)), LOOKS.player, { yaw: turned(me, 'down', false, false), pose: 'cheer', k: Math.floor(now * 7) % 2, carry });
     if (me.striding) return figure(g, x, y, LOOKS.player, { yaw: turned(me), pose: ball && now - (ball.pushed || 0) < .15 ? 'push' : me.quick ? 'run' : 'walk', k: Math.floor(me.stride) % 8, carry });
     const bored = idle > 5 && !Night.on, glance = bored && !settings.calm ? Math.floor(idle / 1.6) % 4 : 0;                                              // look around while waiting
     figure(g, x, y, LOOKS.player, { yaw: turned(me, glance === 1 || glance === 3 ? 'side' : bored ? 'down' : me.view, glance === 3 || (!glance && me.flip), false), k: Math.floor(now * 1.3) % 2, blink: now % 3.7 < .13, carry });
@@ -850,6 +877,7 @@ const Game = (() => {
       if (kid) list.push(body(f, { x: f.x, y: 441 }, [-26, -62, 52, 66], () => drawKid(kid)));
       else list.push(body(f, f, [-26, -46, 52, 54], () => { footShadow(g, Math.round(f.x), Math.round(f.y), f.animal === 'deer' ? f.harness ? 12 : 9 : f.animal ? 5 : 6); drawFolk(g, f); }));
     }
+    if (state.area === 'hollow') for (const o of Eve.bodies(waiting())) list.push(body(o.id, o, o.box, () => o.paint(g)));
     for (const m of Night.men) list.push(body(m, m, [-22, -56, 44, 62], () => Night.drawMan(g, m)));
     if (ball) { const r = Math.ceil(ball.r) + 5; list.push(body(ball, ball, [-r, -r * 2, r * 2, r * 2 + 10], () => drawBall(g, ball))); }
     if (plough) { const t = now - plough.at, y = t < 1.4 ? 562 - 58 * Math.min(1, t / 1.4) : t < 2.8 ? 504 : 504 + (t - 2.8) ** 2 * 26, x = SOUTH[0]; list.push(body(plough, { x, y }, [-36, -64, 72, 92], () => { drawDot(g, x, Math.round(y), -Math.PI / 2 + (t > 1.4 && t < 2.8 && !settings.calm ? Math.sin(t * 9) * .12 : 0)); smoke(g, x, Math.round(y) - 34, .8, 1, now * 2, 4); })); }
@@ -867,7 +895,7 @@ const Game = (() => {
     if (screen === 'village') drawWay();
     if (goal?.shown > now) { const r = 2 + Math.round((goal.shown - now) * 7), [x, y] = goal; View.dot(x, y, 1, 1, '#ffffff'); for (let i = 0; i < 16; i++) View.dot(x + Math.cos(i * .393) * r, y + Math.sin(i * .393) * r * .7, 1, 1, '#fff6cf'); }
     pointed = hover && screen === 'village' && !fight ? pick(...hover, 1) : null;
-    const list = moving(), levels = state.area === 'caves' ? gemLevels : lampLevels;
+    const list = moving(), levels = state.area === 'caves' ? gemLevels : Eve.on ? lampLevels.map(v => v * Eve.lamps) : lampLevels;
     let i = 0;
     for (const o of World.objects) {
       if (!View.sees(o)) continue;
@@ -887,7 +915,9 @@ const Game = (() => {
     if (World.indoors) { drawNight('#160a1c', .62, levels, 40); Church.beams(time); return; }
     View.haze();
     if (Night.on) { drawNight('#04061a', Night.dark, levels, 30, Night.beam()); snowfall(time, -View.x, -View.y * .85); Night.drawOver(); return; }
+    if (Eve.on) { drawNight('#060826', Eve.gloom, levels, 34, Eve.beam()); snowfall(time, -View.x, -View.y * .85); return; }
     drawNight('#070b2e', state.area === 'hollow' ? .62 - .1 * lampLevels.reduce((a, b) => a + b, 0) / lampLevels.length : .54, levels, 34); nightLife(time);              // the village brightens as you light it
+    if (state.area === 'hollow') Eve.drawSky();
     snowfall(time, -View.x, -View.y * .85);
   }
   let cursor = '';
@@ -928,12 +958,12 @@ const Game = (() => {
     });
   }
   function pools() {                                     // lamp light lying on the snow, under everybody's feet
-    const levels = lampLevels; g.globalCompositeOperation = 'overlay';
+    const levels = Eve.on ? lampLevels.map(v => v * Eve.lamps) : lampLevels; g.globalCompositeOperation = 'overlay';
     for (const l of World.lights) {
       const v = l.level(levels), k = View.s(l.y), r = Math.round(l.r * .9), x = View.X(l.x, l.y), y = View.Y(l.y), n = (r * 2 + 1) * k;
       if (v > 0 && x > -n && x < W + n && y > -n && y < H + n) { g.globalAlpha = Math.min(1, v * .9); g.drawImage(glowArt(r, l.hue || '#ff9a3c', .55), x - n / 2, y - n / 2, n, n); }
     }
-    if (Night.on) for (const [wx, wy, r, v] of Night.beam()) { const n = (r * 2 + 1) * View.s(wy); g.globalAlpha = v * .7; g.drawImage(glowArt(r, '#ffb45a', .55), View.X(wx, wy) - n / 2, View.Y(wy) - n / 2, n, n); }
+    if (Night.on || Eve.on) for (const [wx, wy, r, v] of (Eve.on ? Eve : Night).beam()) { const n = (r * 2 + 1) * View.s(wy); g.globalAlpha = v * .7; g.drawImage(glowArt(r, '#ffb45a', .55), View.X(wx, wy) - n / 2, View.Y(wy) - n / 2, n, n); }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
   function drawGloom(time) {                             // the caves: dark, until the great crystals wake

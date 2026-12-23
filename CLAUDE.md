@@ -46,6 +46,7 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 | cocoa, sled, prism, mail, trim, wardrobe | mini-games: cocoa stall, sled run (`Sled.start(true)` is the opening), mirror puzzle, night mail, tree decorating, clothes stall |
 | drop, advent | Gift Drop; `Advent`, the calendar of 12 doors (`Game.visit(id, begin)` plays one thing without the story) |
 | skins, manor, lantern, creak, dread | "He Sees You": painted textures, the 3D house and Santa, the WebGL2 renderer, sound placed in space, the rules |
+| eve | `Eve`: Christmas by the real date (sleigh, midnight at the church gate, present at the door); `Eve.clock` sets a test date |
 | game | walking, villagers, `QUESTS`, HUD, saving |
 | title | start screen, menus, layout, main loop |
 
