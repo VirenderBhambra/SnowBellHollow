@@ -5,7 +5,10 @@
 - **Village (Hollow)**: walk by click, WASD or arrows, or on touch screens a walking pad and an action button; E acts, G follows the goal, M opens the map. Villagers, cat, lamps, houses, stalls, pond.
 - **Frostpine Woods**: ranger camp, glowing reindeer tracks, sled run, snowball fight with Juno, spring, hidden glade.
 - **Crystal Caves**: Opal's camp, three great crystals, sleeping bear, Nutmeg's nook.
-- **Snowbell Station**: platform with the night train (after the story it leaves and returns by itself, gates close), ticket hall, signal box, goods yard, Dot the plough engine on her turntable, tree of lost luggage. People: Marlow, Posy, Quill, Tuck, Ticket the dog; Juniper the third reindeer.
+- **Every place is open from the start**: snowdrifts lie on the trails until the story clears them, but you can wade through. Any spot on the map can be hopped to (green pins are new to you). Only Silver Lake (not built) and Nutmeg's nook (behind the crystal wall, opened by waking the three crystals at any time) stay shut.
+- **Snowbell Station and junction** (1360 wide): two platforms, five lines with switches and moving signals, a gated crossing you wait at, engine shed with rails to the yard, ticket hall, signal box, goods yard, Dot on her turntable, tree of lost luggage. People: Marlow, Posy, Quill, Tuck, Hattie at the levers, Ticket the dog; Juniper the third reindeer.
+  - Trains on a timetable (`Train` in train.js; `LINES` are y(x), `steps` say line, target, wait and the stretches `needs`ed, so two trains never share one): Number Seven (leaves with the story, then comes and goes), the Puddle Jumper (platform two to lake, caves, woods in turn; board it to ride to the caves or woods), the mail goods, the North Pole Express (passes both ways).
+  - Hattie's levers call the next train early. In calm mode the trains rest in the station.
 - **Snowbell Church** (east end of the Hollow): stone church with stained glass and a bell tower, walled churchyard with an iron arch, crib, lantern orchard. Walk in: nave with arches, candles, chandeliers, coloured window light, organ, choir of 4, 15 people in the pews, Vicar Wren.
   - The service never stops: bell, prayer or reading, hymn, a quiet moment, and round again. Words show at the bottom; in hymns they turn gold as they are sung.
   - To do: sit in a pew, light a candle for somebody (up to 12, saved as `candles`), kneel, play the organ, ring the bell, give bells for the roof, read the hymn board, talk to everyone.
@@ -33,25 +36,26 @@
 - **Navigation**: gold guide lights, arrow with distance, clickable goal text, map travel, trail signs, place-name titles.
 
 ## Story steps (`quest` in the save)
-0 meet Wick, 1 light six lamps, 2 decorate tree, 3 cocoa shift (Clove then gives you the shovel), 4 buy shovel (only in older saves), 5 dig north trail (woods open), 6 find Rowan, 7 follow tracks, 8 tell Rowan, 9 sled run, 10 snowball fight, 11 roll snowball through east drift, 12 find Opal (caves open), 13 wake three crystals, 14 find Nutmeg, 15 tell Opal, 16 ask Pip about the whistle, 17 whistle tune at the south drift (station opens), 18 find Marlow, 19 sort 8 mail wagons, 20 open the jingling wagon (Juniper), 21 tell Marlow, 22 free roam (must stay last).
+0 meet Wick, 1 light six lamps, 2 decorate tree, 3 cocoa shift (Clove then gives you the shovel), 4 buy shovel (only in older saves), 5 dig north trail (trail cleared), 6 find Rowan, 7 follow tracks, 8 tell Rowan, 9 sled run, 10 snowball fight, 11 roll snowball through east drift, 12 find Opal (trail cleared), 13 wake three crystals, 14 find Nutmeg, 15 tell Opal, 16 ask Pip about the whistle, 17 whistle tune at the south drift (station opens), 18 find Marlow, 19 sort 8 mail wagons, 20 open the jingling wagon (Juniper), 21 tell Marlow, 22 free roam (must stay last).
 
 ## History (newest first)
-1. Christmas Eve at the church gate, sleigh flyover, present at the door.
-2. Snowman Night: limited snowballs, friends stay frozen, shorter first nights.
-3. Horror house, advent calendar, Gift Drop, new opening, faster walking, finer art, faster drawing.
-4. Snowbell Church with its service; village extended east; new night lighting and small details in every area.
-5. Snowbell Station, whistle tune, night mail.
-6. Mirror puzzle in 3D, solid crystals everywhere, minimap and hovering trail names removed, two-second place names added.
-7. 3D characters, clothes stall.
-8. 3D reindeer, glowing tracks, tree decorating game, better navigation.
-9. 3D cocoa stall, map and start screen; start-screen parallax removed.
-10. 3D village, woods and caves; sled rebuilt as a behind-the-sled ride.
-11. Finer pixels, exact clicks, fuller areas, shorter dialogue.
-12. Crystal Caves, Frostpine Woods, map, first village, start screen.
+1. Station grown into a junction with four trains; no locked places; lights on moving things fall in the right spot.
+2. Christmas Eve at the church gate, sleigh flyover, present at the door.
+3. Snowman Night: limited snowballs, friends stay frozen, shorter first nights.
+4. Horror house, advent calendar, Gift Drop, new opening, faster walking, finer art, faster drawing.
+5. Snowbell Church with its service; village extended east; new night lighting and small details in every area.
+6. Snowbell Station, whistle tune, night mail.
+7. Mirror puzzle in 3D, solid crystals everywhere, minimap and hovering trail names removed, two-second place names added.
+8. 3D characters, clothes stall.
+9. 3D reindeer, glowing tracks, tree decorating game, better navigation.
+10. 3D cocoa stall, map and start screen; start-screen parallax removed.
+11. 3D village, woods and caves; sled rebuilt as a behind-the-sled ride.
+12. Finer pixels, exact clicks, fuller areas, shorter dialogue.
+13. Crystal Caves, Frostpine Woods, map, first village, start screen.
 
 ## Not built yet
 - Next: days that arm the night. Each daytime game gives one tool for Snowman Night (flask, placed mirror, Dot's plough, fairy lights, extra bell ring), with time for two or three before dusk.
-- Silver Lake: on the map as a closed region.
+- Silver Lake: on the map, with a train line towards it, but nothing to visit.
 - House interiors (the church has one).
 - The owner's own mini-game ideas.
 - Multiplayer.

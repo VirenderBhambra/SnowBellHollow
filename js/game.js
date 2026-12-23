@@ -13,7 +13,7 @@ const Game = (() => {
     { goal: () => 'Decorate the big tree!', tall: 134, at: () => World.TREE_AT },
     { goal: () => 'Serve cocoa with Clove', tall: 58, at: () => STALL },
     { goal: () => saving() ? `Earn bells for a shovel: ${state.bells} of ${ware().price}` : 'Buy a shovel at the toy workshop', tall: 50, at: () => saving() ? STALL : SHOP },
-    { goal: () => 'Dig out the north trail', at: () => [400, 98] },
+    { goal: () => 'Dig out the north trail', at: () => DIG.at },
     { goal: () => 'Find Rowan at the campfire', area: 'woods', at: () => spotOf('rowan') },
     { goal: () => 'Follow the glowing tracks', area: 'woods', at: () => { const p = World.PRINTS.find(p => !p.lit); return p ? [p.x, p.y] : spotOf('pepper'); } },
     { goal: () => 'Tell Rowan about Pepper', area: 'woods', at: () => spotOf('rowan') },
@@ -37,12 +37,13 @@ const Game = (() => {
   const errand = () => festive() === 'eve' && state.eve !== Eve.year ? { goal: 'Midnight at the church', at: Eve.BY_TABLE } : waiting() ? { goal: 'Something is at your door', at: Eve.BY_DOOR } : null;
   const SHOVEL = { name: 'snow shovel', short: 'shovel', price: 10 };
   const ware = () => state.quest === 4 ? SHOVEL : null, saving = () => state.bells < SHOVEL.price;
-  const DIG = { region: 'woods', at: [400, 98], done: 'The woods are open!' };
+  const DIG = { region: 'woods', at: [400, 114], done: 'The north trail is clear!' };      // you stand in front of the drift, not in the way out
   // In another area the arrow points at the way out.
   const step = () => Night.on ? Night.quest : QUESTS[state.quest];
   function questSpot() { const q = step(), spot = (q.area || 'hollow') === state.area ? q.at() : state.quest === QUESTS.length - 1 && !errand() ? null : (World.exits[q.area || 'hollow'] || World.exits.hollow).at; return spot || null; }
-  const isOpen = region => !Night.on && state.quest >= (region.opens ?? Infinity);
-  const aboutRegion = r => isOpen(r) ? r.about : `${r.about} Snowed in for now.`;
+  const isOpen = region => !Night.on && World.has(region.id);      // every place that exists can be visited from the start; the story only clears the snow off its trail
+  const isClear = region => isOpen(region) && state.quest >= region.clears;
+  const aboutRegion = r => isOpen(r) ? r.about : `${r.about} The ice is still too thin to visit.`;
   const treeLitNow = () => state.quest > 2 && (!Night.on || Night.phase === 'dawn');
   const any = (...lines) => [lines[Math.floor(Math.random() * lines.length)]];
   // lines(): one line floats over their head; several lines open the dialogue box.
@@ -53,7 +54,7 @@ const Game = (() => {
       any('Look at it shine!', 'Best Christmas Eve since the goose.', 'A frog ate my sandwich.')][Math.min(state.quest, 3)] },
     { id: 'clove', name: 'Clove', look: 'baker', home: [284, 378], roam: 8, lines: () => state.quest < 3 ? ['No light, no customers!'] : any('Hop behind the counter!', 'Rule one: more cream.', 'I once served a snowman. Once.') },
     { id: 'fern', name: 'Fern', look: 'granny', home: [604, 272], roam: 14, lines: () => state.lamps[4] ? any('Bundle up, dear.', 'This scarf is nine metres long. So far.', 'I was a sled champion, you know.') : ['Who turned out the stars?'] },
-    { id: 'pip', name: 'Pip', look: 'postie', home: [352, 236], roam: 18, lines: () => state.quest === 16 ? ['TOOT? That is the night train! Stuck behind the south drift.', 'Take my tin whistle. Copy its tune and help will come!'] : state.quest === 17 ? ['Listen first. Then toot!'] : any('A parcel for "The Bear, Cave 2". Hmm.', 'Who sends a letter to a goose?', 'Forty sacks! And one of me.') },
+    { id: 'pip', name: 'Pip', look: 'postie', home: [352, 236], roam: 18, lines: () => state.quest === 16 ? ['TOOT? That is somebody at the junction, under the south drift!', 'Take my tin whistle. Copy the tune and help will come!'] : state.quest === 17 ? ['Listen first. Then toot!'] : any('A parcel for "The Bear, Cave 2". Hmm.', 'Who sends a letter to a goose?', 'Forty sacks! And one of me.') },
     { id: 'juno', name: 'Juno', look: 'kidA', home: [450, 474], roam: 18, lines: () => state.quest === 10 ? ["You want my miner's lantern? Win it!", `Hit us ${HITS} times. Ready? DUCK!`] : state.quest > 10 ? any('Rematch! Some day. Not today.', 'My arm still hurts.') : any('Our fort. No grown-ups!', 'Bram eats the ammo.') },
     { id: 'bram', name: 'Bram', look: 'kidB', home: [500, 474], roam: 18, lines: () => state.quest === 10 ? ['Juno has a lantern. She never loses!'] : state.quest === 11 ? ['Fresh snow makes it bigger. BIGGER!'] : any('I am the snack captain.', 'There are HUGE tracks in the woods!') },
     { id: 'holly', name: 'Holly', look: 'singerA', home: [474, 376], roam: 4, lines: () => treeLitNow() ? any('Fa la la la laaa!', 'Noel is flat again.') : ['No tree, no tune.'] },
@@ -61,7 +62,7 @@ const Game = (() => {
     { id: 'biscuit', name: 'Biscuit', animal: 'dog', home: [404, 334], roam: 34, lines: () => any('Woof!', 'Woof? Woof!') },
     { id: 'deer', name: 'Deer', animal: 'deer', home: [640, 330], roam: 36, lines: () => ['Sniff, sniff.'] },
     ...[['Wooly', 104, 236], ['Bramble', 126, 250], ['Button', 146, 236]].map(([name, x, y], i) => ({ id: 'sheep' + i, name, animal: 'sheep', home: [x, y], roam: 14, reach: 46, lines: () => any('Baa.', 'Baa?', 'Baa! (It means moo.)') })),
-    { id: 'rowan', area: 'woods', name: 'Rowan', look: 'ranger', home: [268, 320], roam: 6, lines: () => state.quest > 9 ? any('Pepper ate my hat. Worth it.', 'Beat your best run yet?', 'Keep an ear out for bells.') : [
+    { id: 'rowan', area: 'woods', name: 'Rowan', look: 'ranger', home: [268, 320], roam: 6, lines: () => state.quest > 9 ? any('Pepper ate my hat. Worth it.', 'Beat your best run yet?', 'Keep an ear out for bells.') : state.quest < 6 ? any('Something big walks here at night. I hope it is friendly.', 'Sled run: north-east. Scream if you like!') : [
       ['Shh! Something big walked past my tent.', 'It JINGLED. Follow those tracks.'],
       ['The tracks start west of the fire.'],
       ["Pepper? From SANTA'S team? Lost in my woods?!", 'Have 15 bells. Now go ride the sled run!'],
@@ -69,13 +70,13 @@ const Game = (() => {
     { id: 'pepper', area: 'woods', name: 'Pepper', animal: 'deer', harness: true, home: [120, 158], camp: [206, 300], campFrom: 8, roam: 6, lines: () => state.quest < 7 ? ['A reindeer! With bells on?'] : state.quest === 7 ? ['A lost reindeer! The tag says "Pepper".', 'Pepper smells the campfire and trots off.'] : any('Jingle!', 'Pepper eyes your hat.') },
     { id: 'ember', area: 'woods', name: 'Ember', animal: 'fox', home: [440, 386], roam: 36, lines: () => any('Yip!', 'The fox winks at your cat.') },
     { id: 'clover', area: 'woods', name: 'Clover', animal: 'rabbit', home: [346, 382], roam: 34, lines: () => ['Wiggle, wiggle.'] },
-    { id: 'opal', area: 'caves', name: 'Opal', look: 'miner', home: [160, 290], roam: 8, lines: () => state.quest > 15 ? any('The bear snores in tune now.', state.quest < 18 ? 'I heard a train whistle. There is no train.' : 'So there WAS a train!') : [
+    { id: 'opal', area: 'caves', name: 'Opal', look: 'miner', home: [160, 290], roam: 8, lines: () => state.quest > 15 ? any('The bear snores in tune now.', 'I can hear the junction from here. The rocks hum along.') : state.quest < 12 ? any('A visitor! The rocks never visit.', 'Three giant crystals, fast asleep. Bounce some light at them!') : [
       ['A light! Finally! I have been talking to rocks.', 'Three giant crystals fell asleep. Bounce light at them!'],
       any('Turn the mirrors. Match the colours!', 'Stuck? Ask for a hint. The rocks never do.'),
       ['The east wall cracked! And it is... jingling?'],
       ['A reindeer napped through ALL of that?', 'Ha! Here, 25 bells. Come back and play any time.']][Math.max(0, state.quest - 12)] },
-    { id: 'nutmeg', area: 'caves', name: 'Nutmeg', animal: 'deer', harness: true, home: [614, 250], campArea: 'woods', camp: [286, 302], campFrom: 15, roam: 6, lines: () => state.quest < 15 ? ['Another one! The tag says "Nutmeg".', 'You say "campfire". Nutmeg is already gone.'] : any('Jingle jingle!', 'Nutmeg sneezes glitter.') },
-    { id: 'marlow', area: 'station', name: 'Marlow', look: 'marlow', home: [452, 240], roam: 5, lines: () => state.quest > 21 ? any('Mind the gap. And the goose.', 'Right on time! Well. On a time.', 'Next stop: Silver Lake. Once it thaws.') : [
+    { id: 'nutmeg', area: 'caves', name: 'Nutmeg', animal: 'deer', harness: true, home: [614, 250], campArea: 'woods', camp: [286, 302], campFrom: 15, roam: 6, lines: () => state.quest < 14 ? ['A reindeer in a harness, fast asleep.', 'The tag says "Nutmeg". Opal should hear about this.'] : state.quest < 15 ? ['Another one! The tag says "Nutmeg".', 'You say "campfire". Nutmeg is already gone.'] : any('Jingle jingle!', 'Nutmeg sneezes glitter.') },
+    { id: 'marlow', area: 'station', name: 'Marlow', look: 'marlow', home: [452, 240], roam: 5, lines: () => state.quest > 21 ? any('Mind the gap. And the goose.', 'Right on time! Well. On a time.', 'Next stop: Silver Lake. Bring skates.') : state.quest < 18 ? any('Welcome to the junction! Mind everything.', 'Number Seven leaves when her mail is sorted. So, never.') : [
       ['Dot found you! Good engine.', 'The night train is ready. The mail is NOT. It is soup.', 'Run up to the signal box and sort those wagons!'],
       ['The signal box is east. Pull the levers!'],
       ['Letters do not jingle. Go and look!'],
@@ -83,10 +84,11 @@ const Game = (() => {
     { id: 'posy', area: 'station', name: 'Posy', look: 'posy', home: [432, 222], roam: 4, lines: () => any('She runs on coal and compliments.', 'Say hello to Number Seven!', 'I can toast bread on that boiler.') },
     { id: 'quill', area: 'station', name: 'Quill', look: 'quill', home: [300, 344], roam: 8, lines: () => any('I have waited since Tuesday. Lovely bench.', 'That is my suitcase. At the bottom.', 'I packed eleven hats and no socks.') },
     { id: 'tuck', area: 'station', name: 'Tuck', look: 'tuck', home: [572, 240], roam: 16, lines: () => any('Number seven! I have seen her 212 times!', 'Choo. That is train for hello.', state.mailBest ? `You sorted ${state.mailBest} wagons? I counted.` : 'I want to pull the levers!') },
+    { id: 'hattie', area: 'station', name: 'Hattie', look: 'hattie', home: [908, 318], roam: 8, lines: () => any('I pull the levers. The trains take the credit.', 'Four lines, one lever each, no lunch break.', 'Left for the woods, right for the caves. Never sneeze.') },
     { id: 'ticket', area: 'station', name: 'Ticket', animal: 'dog', home: [380, 340], roam: 30, lines: () => any('Woof! (All aboard.)', 'Ticket has eaten your ticket.') },
     { id: 'juniper', area: 'station', name: 'Juniper', animal: 'deer', harness: true, home: [672, 472], from: 21, campArea: 'woods', camp: [226, 344], campFrom: 22, roam: 6, lines: () => state.quest < 22 ? ['Juniper has a stamp on her nose.'] : any('Jingle! Burp.', 'Juniper is still chewing a postcard.') },
   ];
-  const DOORS = { depot: ['"Back in five minutes. Since 1911."'], ranger: ['"Out by the fire. R."'], workshop: ['"Busy! It is Christmas tomorrow!"'], post: ['"Closed. Buried in letters. Help."'], tower: ['Tick. Tock. Locked.'], granny: ['"Come in, dear! No, wait. Boots!"'], home: ['Home! But the night is young.'] };
+  const DOORS = { engines: ['"Shh. Number Three is dreaming of hills."'], depot: ['"Back in five minutes. Since 1911."'], ranger: ['"Out by the fire. R."'], workshop: ['"Busy! It is Christmas tomorrow!"'], post: ['"Closed. Buried in letters. Help."'], tower: ['Tick. Tock. Locked.'], granny: ['"Come in, dear! No, wait. Boots!"'], home: ['Home! But the night is young.'] };
   const CATCHES = ['A boot. Size: enormous.', 'A fish! It winks and leaves.', 'Somebody\'s left mitten.', 'A smaller fishing hole. How?', 'Nothing. The cat is judging you.'];
 
   let state = null, saved = load(), warned = false;
@@ -100,10 +102,10 @@ const Game = (() => {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY)), whole = v => Number.isInteger(v) && v >= 0;
       if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.y) || !whole(s.bells) || !whole(s.best) || !whole(s.quest) || s.quest >= QUESTS.length) return null;
-      const gems = World.GEMS.map((_, i) => s.quest > 13 || (s.quest === 13 && s.gems?.[i] === true));      // older saves have no crystals
+      const gems = World.GEMS.map((_, i) => s.quest > 13 || s.gems?.[i] === true);      // older saves have no crystals
       if (!Array.isArray(s.lamps) || s.lamps.length !== LAMP_COUNT || !Array.isArray(s.seen)) return null;
       // Older saves know nothing of areas, coats or long rides.
-      const area = World.has(s.area) && s.quest >= (regionOf(s.area).opens ?? Infinity) ? s.area : 'hollow';
+      const area = World.has(s.area) ? s.area : 'hollow';
       return { area, candles: whole(s.candles) && s.candles < 13 ? s.candles : 3, eve: whole(s.eve) ? s.eve : 0, gift: whole(s.gift) ? s.gift : 0, trim: Trim.check(s.trim), sledFar: whole(s.sledFar) ? s.sledFar : 0, mailBest: whole(s.mailBest) ? s.mailBest : 0, ...Wardrobe.check(s), gems, x: s.x, y: s.y, bells: s.bells, best: s.best, quest: s.quest, lamps: s.lamps.map(v => v === true), seen: PLACES.map(p => p.id).filter(id => s.seen.includes(id)) };
     } catch { return null; }                             // no save, or not one of ours
   }
@@ -175,7 +177,7 @@ const Game = (() => {
   }
   /* ---------- Christmas, by the real calendar ---------- */
   function gather() {
-    stop(); arrive('hollow', Eve.YOU); titles = []; news = ''; folk = Eve.cast([...VILLAGERS, ...CONGREGATION].filter(v => v.id === 'wren' || state.quest > (regionOf(v.area || 'hollow').opens ?? 0)));
+    stop(); arrive('hollow', Eve.YOU); titles = []; news = ''; folk = Eve.cast([...VILLAGERS, ...CONGREGATION].filter(v => v.id === 'wren' || state.quest > regionOf(v.area || 'hollow').clears));
     pet.x = me.x - 17; pet.y = me.y + 2;
     Eve.start({ me, folk, chat, world: drawWorld, bubble: drawBubble, cheer: seconds => { cheerUntil = now + seconds; burstAt = now + .4; }, finish: goodnight }); open('eve');
   }
@@ -194,9 +196,9 @@ const Game = (() => {
   function goHome() { Night.stop(); sparks.length = 0; if (fromTitle) { state = null; Advent.played('night'); Advent.arrive(); open('calendar', 'night'); } else begin(saved); }
   function arrive(area, spot) {                         // step into an area; everything that lives there wakes up
     World.enter(area); state.area = area; titles = []; arriveAt(areaName(area)); sparks.length = 0; prints = []; fade = 1; guide = null; for (const p of World.PRINTS) p.lit = 0;
-    if (area === 'hollow') for (const r of REGIONS) World.drifts[r.id]?.set(isOpen(r));
-    if (area === 'caves') World.drifts.wall.set(state.quest > 13);
-    if (area === 'station') Train.reset();
+    if (area === 'hollow') for (const r of REGIONS) World.drifts[r.id]?.set(isClear(r), isOpen(r));
+    if (area === 'caves') World.drifts.wall.set(state.quest > 13 || allAwake());
+    if (area === 'station') { Train.reset(); World.objects.sort((a, b) => a.y - b.y); }
     const end = World.route(...World.start, ...spot).pop();                                        // never wake up inside a wall or a fence
     const [x, y] = end && Math.hypot(end[0] - spot[0], end[1] - spot[1]) < 2 ? spot : World.start;
     Object.assign(me, { x, y, vx: 0, vy: 0, speed: 0, walked: 0, trail: [], moving: false, seat: null, pose: null });
@@ -246,15 +248,15 @@ const Game = (() => {
     marlow: { 18: () => { advance(19); Sound.play('light'); }, 21: () => { state.bells += 30; advance(22); perform('cheer', 1.6); Train.leave(); say('There she goes!'); } },
     rowan: { 6: () => { advance(7); Sound.play('light'); }, 8: () => { state.bells += 15; advance(9); Sound.play('tree'); } },
     pepper: { 7: () => { advance(8); arrive('woods', [me.x, me.y]); Sound.play('jingle'); save(); } },
-    opal: { 12: () => { advance(13); Sound.play('light'); }, 15: () => { state.bells += 25; advance(16); Sound.play('tree'); } },
+    opal: { 12: () => { advance(13); Sound.play('light'); crackWall(); }, 15: () => { state.bells += 25; advance(16); Sound.play('tree'); } },
     nutmeg: { 14: () => { advance(15); arrive('caves', [me.x, me.y]); Sound.play('jingle'); save(); } },
   };
   function perform(name, seconds, x) { me.pose = { name, from: now, until: now + seconds }; if (x !== undefined) { me.view = 'side'; me.flip = x < me.x; } }
   function dig() {
     const { region, at: [x, y], done } = DIG; Sound.play('crunch'); perform('dig', .5, x + (me.x < x ? 1 : -1));
-    if (!settings.calm) for (let i = 0; i < 18; i++) sparks.push({ x: x + (Math.random() - .5) * 40, y, vx: (Math.random() - .5) * 70, vy: -30 - Math.random() * 40, drag: 1, grav: 130, life: .7 + Math.random() * .4, c: i % 2 ? '#dcebf5' : '#b4cee6', size: 1 + i % 2 });
+    if (!settings.calm) for (let i = 0; i < 18; i++) sparks.push({ x: x + (Math.random() - .5) * 40, y: y - 10, vx: (Math.random() - .5) * 70, vy: -30 - Math.random() * 40, drag: 1, grav: 130, life: .7 + Math.random() * .4, c: i % 2 ? '#dcebf5' : '#b4cee6', size: 1 + i % 2 });
     if (++digs < 4) return announce(`Digging, ${digs} of 4`);
-    digs = 0; advance(state.quest + 1); World.drifts[region].set(true); Sound.play('tree'); say(done);
+    digs = 0; advance(state.quest + 1); World.drifts[region].set(true, true); Sound.play('tree'); say(done);
   }
   function buy() {
     if (!ware() || saving()) return;
@@ -336,7 +338,7 @@ const Game = (() => {
   }
   function updatePlough() {
     const t = now - plough.at;
-    if (!plough.through && t > 1) { plough.through = true; for (let i = 0; i < 7; i++) splat(SOUTH[0] - 21 + i * 7, 500, 14); World.drifts.station.set(true); Sound.play('boom'); if (visiting) bowOut(10, 'It is Dot, the plough! 10 bells'); else advance(18); perform('cheer', 1.4); buildControls(); chat('A tiny snow plough?!', me); }
+    if (!plough.through && t > 1) { plough.through = true; for (let i = 0; i < 7; i++) splat(SOUTH[0] - 21 + i * 7, 500, 14); World.drifts.station.set(true, true); Sound.play('boom'); if (visiting) bowOut(10, 'It is Dot, the plough! 10 bells'); else advance(18); perform('cheer', 1.4); buildControls(); chat('A tiny snow plough?!', me); }
     if (t > 4.4) plough = null;
   }
   function drawEcho() {
@@ -375,7 +377,7 @@ const Game = (() => {
     if (Math.hypot(ball.x - DRIFT[0], ball.y - DRIFT[1]) > 28 + ball.r) return;
     if (ball.r < BIG) { if (now > (ball.told || 0)) { ball.told = now + 4; say('Too small! Roll it on fresh snow'); } return; }
     for (let i = 0; i < 5; i++) splat(DRIFT[0] - 14 + i * 7, DRIFT[1] - 6, 14);
-    ball = null; stop(); World.drifts.caves.set(true); advance(12); Sound.play('boom'); perform('cheer', 1.4); say('KABOOM! The caves are open!');
+    ball = null; stop(); World.drifts.caves.set(true, true); advance(12); Sound.play('boom'); perform('cheer', 1.4); say('KABOOM! The east trail is clear!');
   }
   function drawBall(p, { x, y, r, turn }, shade = true) {
     x = Math.round(x); y = Math.round(y); const R = Math.round(r);
@@ -389,14 +391,15 @@ const Game = (() => {
     if (state.quest === 9) advance(10); else save();
     return record;
   }
+  const allAwake = () => gemsLit() === World.GEMS.length;
+  function crackWall() { if (allAwake()) { if (state.quest > 11) advance(14); World.drifts.wall.set(true); news = 'CRACK! The east wall opened'; } }      // the crystals open it at any point of the story
   function finishPuzzle(i, bells) {                      // true when this wakes a great crystal
-    const woke = state.quest === 13 && !state.gems[i];
+    const woke = state.quest < 14 && !state.gems[i];
     state.bells += bells; if (woke) state.gems[i] = true;
-    if (woke && gemsLit() === World.GEMS.length) { advance(14); World.drifts.wall.set(true); news = 'CRACK! The east wall opened'; } else save();
+    if (woke) crackWall(); save();
     return woke;
   }
   function solve(i) {
-    if (state.quest < 13) return chat('Fast asleep. Ask Opal!', World.GEMS[i]);
     stop(); sparks.length = 0; Prism.start(i, state.gems[i] ? 3 : gemsLit()); open('prism');
   }
   function greet(f) {
@@ -445,6 +448,11 @@ const Game = (() => {
   }
   function finishEarly(earned) { state.bells += earned; save(); }
   const petCat = () => { pet.happy = now + 1.8; perform('crouch', 1, pet.x); Sound.play('meow'); };
+  const LINE_TO = { woods: 'Frostpine Woods', caves: 'Crystal Caves', lake: 'Silver Lake' };
+  function hopOn(to) {                                   // the little train takes you there
+    if (to === 'lake') return chat('To Silver Lake? Thin ice! Take the next one.', me);
+    stop(); travel(to); Sound.play('toot', 1); say(`All change! ${LINE_TO[to]}`);
+  }
   const USES = {                                         // props that do more than say something
     sit(p) { stop(); me.pew = false; me.seat = [p.x, p.y]; me.x = p.x; me.y = p.y + 4; me.trail = []; me.view = 'down'; Sound.play('tap'); },
     flop(p) { splat(p.x, p.y - 12, 16); Sound.play('crunch'); perform('cheer', 1); chat('Fwump!', me); },
@@ -467,7 +475,8 @@ const Game = (() => {
     },
     hymns() { const h = Service.hymn, half = Math.ceil(h.lines.length / 2), words = l => l.map(v => v.words).join(' '); tell('Hymn board', [`Tonight: "${h.title}"`, words(h.lines.slice(0, half)), words(h.lines.slice(half))]); },
     board(p) { const s = [state.best ? `Best cocoa shift: ${state.best} bells` : 'WANTED: cocoa server. Ask Clove', state.sledFar ? `Longest sled ride: ${state.sledFar} m` : 'LOST: one mitten. Left. Sad.', 'Do NOT feed the bear. He knows why.']; chat(s[p.read = ((p.read ?? -1) + 1) % 3], [p.x, p.y - 20]); },
-    times(p) { chat(['22:00 North Pole. Delayed: reindeer on the line.', '22:30 The Moon. Bring a scarf.', '23:00 Bed. Always on time.'][p.read = ((p.read ?? -1) + 1) % 3], [p.x, p.y - 28]); },
+    times(p) { const to = Train.boarding; chat([to ? `Platform two: ${LINE_TO[to]}. All aboard!` : 'Platform two: any minute now.', '22:00 North Pole. Delayed: reindeer on the line.', '22:30 The Moon. Bring a scarf.', '23:00 Bed. Always on time.'][p.read = ((p.read ?? -1) + 1) % 4], [p.x, p.y - 28]); },
+    lever(p) { perform('reach', .6, p.x); Sound.play('clank'); chat(Train.call() || (settings.calm ? 'A quiet night. The trains are resting.' : 'Every line is busy. Wait for it...'), [p.x, p.y - 24]); },
   };
 
   /* ---------- everything you can use ----------
@@ -490,24 +499,25 @@ const Game = (() => {
     if (state.area === 'woods') {
       list.push(thing(objectAt(386, 430), [386, 432], 20, 'Read', () => chat('South: village. Fire: north-west.', [386, 414])));
       list.push(thing(objectAt(426, 130), [426, 132], 20, 'Read', () => chat('Sled run. Scream if you like!', [426, 114])));
-      list.push(thing(objectAt(480, 130), [480, 134], 24, 'Ride', () => state.quest < 7 ? chat('Better ask Rowan first.', me) : (stop(), sparks.length = 0, Sled.start(), open('sled'))));
+      list.push(thing(objectAt(480, 130), [480, 134], 24, 'Ride', () => { stop(); sparks.length = 0; Sled.start(); open('sled'); }));
       list.push({ at: [232, 318], y: 316, reach: 24, box: [218, 292, 30, 28], paint: p => campfire(p, 232, 316, now), label: 'Warm up', act: () => { chat('Toasty!', me); Sound.play('light'); } });
       return list;
     }
     if (state.area === 'caves') {
-      World.GEMS.forEach(([x, b], i) => list.push({ at: [x, b + 6], y: b, box: [x - 24, b - 46, 49, 52], paint: p => greatCrystal(p, x, b, GEM_HUES[i], gemLevels[i], 0), reach: 30, label: state.quest < 13 ? 'Look' : state.gems[i] ? 'Play' : 'Solve', act: () => solve(i) }));
+      World.GEMS.forEach(([x, b], i) => list.push({ at: [x, b + 6], y: b, box: [x - 24, b - 46, 49, 52], paint: p => greatCrystal(p, x, b, GEM_HUES[i], gemLevels[i], 0), reach: 30, label: state.gems[i] ? 'Play' : 'Solve', act: () => solve(i) }));
       list.push(thing(objectAt(106, 274), [106, 278], 20, 'Look', () => chat('"Free crystals. Not you, bear."', [106, 258])));
       list.push({ at: [262, 128], y: 124, reach: 28, box: [240, 98, 44, 30], paint: p => sleepingBear(p, 262, 122, 0), label: 'Shh', act: () => chat(any('Zzz... marmalade... zzz', 'Zzz... five more months...')[0], [262, 112]) });
       if (state.quest < 14) list.push(thing(objectAt(512, 262), [502, 260], 30, 'Look', () => chat('Something jingles behind it!', [512, 232])));
       return list;
     }
     if (state.area === 'station') {
-      const box = World.houses.signal, engine = World.objects.find(o => o.train), [tx, ty] = World.TABLE;
-      list.push(thing(box.art, [604, 351], 24, 'Sort', () => state.quest < 19 ? chat('Better ask Marlow first.', me) : startMail()));
+      const box = World.houses.signal, engine = World.objects.find(o => o.engine && o.train === 'Number Seven'), [tx, ty] = World.TABLE;
+      list.push(thing(box.art, [604, 351], 24, 'Sort', startMail));
       if (Train.here) list.push(thing(engine, [Train.LEFT + 40, 206], 34, 'Toot', () => { Sound.play('toot', Math.floor(Math.random() * 3)); perform('cheer', .7); chat(any('TOOOOT!', 'Number Seven says hello!')[0], [Train.LEFT + 30, 172]); }));
+      if (Train.boarding) for (const o of World.objects) if (o.train === 'The Puddle Jumper' && !o.engine) list.push(thing(o, [o.x + o.w / 2, 252], 24, 'Board', () => hopOn(Train.boarding)));
       list.push({ at: [tx, ty + 32], y: ty + 14, reach: 34, box: [tx - 34, ty - 34, 69, 66], paint: p => drawDot(p, tx, ty + 6, Train.table + .35, true), label: 'Turn', act: () => { Train.turnTable(); Sound.play('crunch'); chat(any('Wheee!', 'Dot giggles steam.', 'Again! Again!')[0], [tx, ty - 26]); } });
       if (state.quest === 20) { const i = list.findIndex(t => t.at[0] === WAGON[0] && t.y === WAGON[1]); Object.assign(list[i], { label: 'Open', act: openWagon }); }
-      list.push(thing(objectAt(406, 134), [406, 136], 20, 'Read', () => chat('North: village. South: hot tea.', [406, 118])));
+      list.push(thing(objectAt(422, 134), [422, 136], 20, 'Read', () => chat('North: village. South: hot tea.', [422, 118])));
       return list;
     }
     if (World.indoors) {
@@ -529,7 +539,7 @@ const Game = (() => {
     if (state.quest === 5) list.push(thing(objectAt(400, 102), DIG.at, 28, 'Dig', dig));
     if (ball) list.push({ at: [ball.x, ball.y], y: ball.y, reach: ball.r + 12, box: [Math.round(ball.x - ball.r) - 3, Math.round(ball.y - ball.r * 2) - 2, Math.round(ball.r * 2) + 7, Math.round(ball.r * 2) + 7], paint: p => drawBall(p, ball, false), label: 'Roll', act: () => walkTo(ball.x, ball.y) });
     if (state.quest === 11) { const o = World.objects.find(o => o.art && o.y === HEAP[1] && Math.abs(o.x + o.w / 2 - HEAP[0]) < 4); if (o) list.push(thing(o, HEAP, 22, 'New ball', () => { ball = freshBall(); Sound.play('pop'); })); }
-    for (const r of REGIONS) if (r.sign) list.push(thing(objectAt(...r.sign), [r.sign[0], r.sign[1] + 2], 20, 'Read', () => chat(isOpen(r) ? r.name : `${r.name}: snowed in`, [r.sign[0], r.sign[1] - 16])));
+    for (const r of REGIONS) if (r.sign) list.push(thing(objectAt(...r.sign), [r.sign[0], r.sign[1] + 2], 20, 'Read', () => chat(isOpen(r) ? r.name : `${r.name}: thin ice`, [r.sign[0], r.sign[1] - 16])));
     list.push(thing(objectAt(240, 430), [240, 434], 24, 'Hug', () => { Sound.play('pop'); perform('cheer', .8); chat(any('Brrr-illiant!', 'Mind the nose.', 'A warm hug? Careful!')[0], [240, 396]); }));
     return list;
   }
@@ -734,12 +744,14 @@ const Game = (() => {
     if (held && now > replanAt) { replanAt = now + .1; const [x, y] = View.ground(...held); if (now - tapAt > .2 && Math.hypot(x - me.x, y - me.y) > 6) walkTo(x, y, me.run); }     // keep following a held pointer
     if (wish?.who && goal && now > replanAt) { replanAt = now + .25; const t = things().find(v => v.who === wish.who); if (t) { wish = t; const [x, y] = standBy(t); if (Math.hypot(goal[0] - x, goal[1] - y) > 5) walkTo(x, y, me.run); } }
     const oldX = me.x, oldY = me.y, top = ball && now - (ball.pushed || 0) < .2 ? 52 : Night.on ? CREEP : following ? DASH : keys.has('Shift') || thumb || (me.run && route.length) ? RUN : WALK;
+    const gate = (x, y) => state.area === 'station' && Train.gated(x, y) && !Train.gated(me.x, me.y);        // you wait at a closed gate, and walk on when it opens
     if (route.length && !dx && !dy) {
       let remaining = 0, at = [me.x, me.y]; for (const p of route) { remaining += Math.hypot(p[0] - at[0], p[1] - at[1]); at = p; }
       me.speed += (Math.min(top, 26 + remaining * 5) - me.speed) * (1 - Math.exp(-dt * 11));                             // ease in, ease out
       let left = me.speed * dt; me.vx = me.vy = 0;
       while (left > 0 && route.length) {
         const [x, y] = route[0], d = Math.hypot(x - me.x, y - me.y), f = d > left ? left / d : 1;
+        if (gate(me.x + (x - me.x) * f, me.y + (y - me.y) * f)) { me.speed = 0; break; }
         me.x += (x - me.x) * f; me.y += (y - me.y) * f; left -= d;
         if (f === 1) route.shift();
       }
@@ -747,8 +759,8 @@ const Game = (() => {
       const n = Math.hypot(dx, dy) || 1, grip = 1 - Math.exp(-dt * (World.onIce(me.x, me.y) ? 1.3 : dx || dy ? 11 : 16));   // ice keeps you sliding
       me.vx += (dx / n * top - me.vx) * grip; me.vy += (dy / n * top - me.vy) * grip; me.speed = Math.hypot(me.vx, me.vy);
       if (me.speed < 2 && !dx && !dy) me.vx = me.vy = 0;
-      if (World.free(me.x + me.vx * dt, me.y)) me.x += me.vx * dt; else me.vx = 0;
-      if (World.free(me.x, me.y + me.vy * dt)) me.y += me.vy * dt; else me.vy = 0;
+      if (World.free(me.x + me.vx * dt, me.y) && !gate(me.x + me.vx * dt, me.y)) me.x += me.vx * dt; else me.vx = 0;
+      if (World.free(me.x, me.y + me.vy * dt) && !gate(me.x, me.y + me.vy * dt)) me.y += me.vy * dt; else me.vy = 0;
     }
     if (ball) { pushBall(me.x - oldX, me.y - oldY); hitDrift(); }
     if (screen !== 'village') return;
@@ -816,10 +828,10 @@ const Game = (() => {
     if (echo) updateEcho();
     if (!state) return;                                  // you walked away from a calendar game
     if (plough) updatePlough();
-    if (state.area === 'station') { Train.update(dt, !(me.y > 168 && me.y < 210 && me.x > 356 && me.x < 414) && !(pet.y > 172 && pet.y < 206), state.quest > 21); if (state.quest === 20 && !settings.calm && now > (jingled || 0)) { jingled = now + 3.5; if (far(WAGON) < 220) { Sound.play('jingle'); splat(WAGON[0], WAGON[1] - 34, 5); } } }
+    if (state.area === 'station') { const onBoards = p => p.y > 140 && p.y < 210 && p.x > 356 && p.x < 414; Train.update(dt, !onBoards(me) && !onBoards(pet), state.quest > 21, me); if (state.quest === 20 && !settings.calm && now > (jingled || 0)) { jingled = now + 3.5; if (far(WAGON) < 220) { Sound.play('jingle'); splat(WAGON[0], WAGON[1] - 34, 5); } } }
     if (screen !== 'village') return;                    // walking up to something can open a conversation
     folk.forEach(f => wander(f, dt));
-    for (const [to, { at, dir }] of Object.entries(World.exits)) if (isOpen(regionOf(to)) && Math.abs((me.x - at[0]) * dir[1] + (me.y - at[1]) * dir[0]) < 18 && (me.x - at[0]) * dir[0] + (me.y - at[1]) * dir[1] > -4) return travel(to);
+    for (const [to, { at, dir }] of Object.entries(World.exits)) if (isOpen(regionOf(to)) && !ball?.held && Math.abs((me.x - at[0]) * dir[1] + (me.y - at[1]) * dir[0]) < 18 && (me.x - at[0]) * dir[0] + (me.y - at[1]) * dir[1] > -4) return travel(to);
     for (const p of PLACES) if (p.area === state.area && !state.seen.includes(p.id) && far(p.spot) < 36) { state.seen.push(p.id); arriveAt(p.name, 'New place'); Sound.play('star'); save(); }
     if (now - savedAt > 10 && me.moving) save();
   }

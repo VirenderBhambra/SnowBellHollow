@@ -46,7 +46,7 @@ const MapView = (() => {
     const add = (y, x, top, w, h, paint) => { const art = sketch(w, h), p = art.getContext('2d'); p.translate(-x, -top); paint(p); const o = { y, x, top, w, h, art, still: true }; objects.push(o); return o; };
     const fir = (x, y, h) => { x = Math.round(x); y = Math.round(y); h = Math.round(h); add(y, x - 20, y - h, 40, h + 3, p => pine(p, x, y, h, PINE_NEAR, SNOW.mid)); };
     const [hx, hy] = spots(REGIONS[0]);
-    for (const r of REGIONS) if (r.exit) {                // trails: trodden where you can go, only marked out where you cannot yet
+    for (const r of REGIONS) if (r.exit) {                // trails: trodden where you can go, only marked out where there is nothing to visit yet
       const [x, y] = spots(r), n = Math.round(Math.hypot(x - hx, y - hy) / 3), open = Game.isOpen(r);
       for (let i = 0; i < n; i++) { const a = hx + (x - hx) * i / n + Math.sin(i * .13) * 6, b = hy + (y - hy) * i / n + Math.sin(i * .1) * 5; taken.push([a, b, 16]); if (open || i % 5 < 2) { disc(f, ...at(a, b), 5, open ? SNOW.shade : SNOW.deep, .5); if (open && i % 3 === 0) rect(f, ...at(a - 3 + i % 5, b), 3, 1, SNOW.deep); } }
     }
@@ -77,20 +77,14 @@ const MapView = (() => {
   const entries = () => tab === 'here' ? PLACES.filter(p => p.area === World.id) : REGIONS;
   const inMap = ([x, y], m) => { const zoom = aim(m); return [Math.round(m.x + View.X(x, y) * zoom), Math.round(m.y + View.Y(y) * zoom)]; };
   const spot = (e, m) => inMap(tab === 'here' ? e.spot : spots(e), m);
-  const nameOf = e => tab === 'here' && !seen(e) ? 'Somewhere new' : e.name;
-  const canGo = () => picked && (tab === 'here' ? seen(picked) : Game.isOpen(picked) && World.has(picked.id) && picked.id !== World.id);
+  const reached = p => { const end = World.route(...World.start, ...p.spot).pop(); return end && Math.hypot(end[0] - p.spot[0], end[1] - p.spot[1]) < 2; };      // not behind the crystal wall
+  const canGo = () => picked && (tab === 'here' ? reached(picked) : Game.isOpen(picked) && picked.id !== World.id);
 
   function model(m) {
     const key = `${tab} ${m.w} ${m.h} ${Q}`, zoom = aim(m);
     return shots[key] ||= View.picture(m.w, m.h, zoom, tab === 'here' ? paintArea : paintValley);
   }
   function pin(x, y, c) { rect(g, x - 3, y - 11, 7, 7, WOOD.line); rect(g, x - 2, y - 12, 5, 9, WOOD.line); rect(g, x - 2, y - 11, 5, 7, c); rect(g, x - 1, y - 10, 2, 2, '#fffaf0'); rect(g, x, y - 4, 1, 4, WOOD.line); }
-  function cloud(x, y) {                                 // over what you have not found yet
-    const drift = settings.calm ? 0 : Math.round(Math.sin(now * .7 + x)); x += drift;
-    for (const [dx, dy, r, c] of [[-9, 0, 6, SNOW.mid], [9, 0, 6, SNOW.mid], [0, -2, 9, SNOW.mid], [-8, -1, 5, SNOW.light], [8, -1, 5, SNOW.light], [0, -4, 8, SNOW.hi]]) disc(g, x + dx, y - 6 + dy, r, c, .75);
-    textCentered(g, '?', x + .5, y - 13, INK);
-  }
-  function lock(x, y) { rect(g, x - 1, y - 1, 9, 8, WOOD.line); rect(g, x, y, 7, 6, '#ffd86b'); rect(g, x + 1, y - 4, 5, 1, WOOD.line); rect(g, x, y - 3, 2, 3, WOOD.line); rect(g, x + 5, y - 3, 2, 3, WOOD.line); rect(g, x + 3, y + 2, 1, 2, WOOD.line); }
   function tag(s, x, y, m) { const w = textWidth(s) + 7; x = Math.max(m.x + 2, Math.min(m.x + m.w - w - 2, x - (w >> 1))); y = Math.max(m.y + 2, y); rect(g, x - 1, y - 1, w + 2, 13, WOOD.line); rect(g, x, y, w, 11, '#fffaf0'); text(g, s, x + 4, y + 2, RED); }
   function youAreHere(x, y) { sprite(g, ['...ooo...', '..owwwo..', '.oggggo..', 'oggggggo.', 'owwwwwwo.', 'offkfkfo.', 'offffffo.', '.oooooo..', '...oo....'], { o: WOOD.line, w: '#fffaf0', g: '#3f9a6a', f: '#f0c4a0', k: WOOD.line }, x - 4, y - 8); }
   function draw() {
@@ -104,7 +98,7 @@ const MapView = (() => {
     const blink = settings.calm || now % 1 < .7, hot = controls.find(c => c.entry && isHot(c))?.entry || picked;
     for (const e of [...entries()].sort((a, b) => (a.spot || a.at)[1] - (b.spot || b.at)[1])) {
       const [x, y] = spot(e, m);
-      if (tab === 'valley') { if (!Game.isOpen(e)) lock(x - 3, y + 9); } else if (seen(e)) pin(x, y, e === hot ? '#ffd86b' : '#e8483f'); else cloud(x, y);
+      if (tab === 'valley') continue; pin(x, y, e === hot ? '#ffd86b' : seen(e) ? '#e8483f' : '#3fc4b4');      // green: you have not been there yet
     }
     for (const c of controls) if (c.entry && (c.entry === picked || isHot(c))) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = c.x + dx * (c.w - 1), y = c.y + dy * (c.h - 1); rect(g, dx ? x - 4 : x, y, 5, 1, '#ffd86b'); rect(g, x, dy ? y - 4 : y, 1, 5, '#ffd86b'); }
     if (tab === 'here') {
@@ -112,20 +106,20 @@ const MapView = (() => {
       if (goal) { const [x, y] = inMap(goal, m); sprite(g, ['..o..', '.oyo.', 'oyyyo', '.oyo.', '..o..'], { o: WOOD.line, y: '#ffd86b' }, x - 2, y - 21 + (settings.calm ? 0 : Math.round(Math.sin(now * 5)))); }
       if (blink) youAreHere(...inMap([Game.me.x, Game.me.y], m));
     } else if (blink) { const [x, y] = spot(regionOf(World.id), m); youAreHere(x, y + 6); }
-    if (hot) { const c = controls.find(c => c.entry === hot); if (c) tag(nameOf(hot), c.x + (c.w >> 1), c.y - 13, m); }
+    if (hot) { const c = controls.find(c => c.entry === hot); if (c) tag(hot.name, c.x + (c.w >> 1), c.y - 13, m); }
     g.restore();
     const i = b.info;
     let y = i.y;
     const lines = (s, c) => { for (const l of wrapText(s, i.w)) { text(g, l, i.x, y, c); y += 9; } };
-    if (picked) { lines(nameOf(picked), RED); y += 3; lines(tab === 'valley' ? Game.aboutRegion(picked) : !seen(picked) ? 'You have not been here yet. Follow the paths and take a look.' : picked.about, INK); }
-    else lines(tab === 'here' ? 'Pick a place to hop there.' : 'The valley around the Hollow. Pick a place to read about it.', INK);
+    if (picked) { lines(picked.name, RED); y += 3; lines(tab === 'valley' ? Game.aboutRegion(picked) : reached(picked) ? picked.about : `${picked.about} The three crystals can open it.`, INK); }
+    else lines(tab === 'here' ? 'Pick a place to hop there. Green pins are new to you.' : 'The valley around the Hollow. Pick a place to read about it.', INK);
     controls.filter(c => c.board).forEach(c => { drawBoard(c); if (c.tab === tab) rect(g, c.x + 3, c.y + c.h - 2, c.w - 6, 1, '#ffd86b'); });
   }
   function controlsFor() {
     const b = box(), pick = e => () => { picked = e; Sound.play('move'); buildControls(); };
     const tabs = [['here', { hollow: 'Village', woods: 'Woods', caves: 'Caves', station: 'Station', church: 'Church' }[World.id], 48], ['valley', 'Valley', 42]].map(([id, label, w], i) => ({ id, tab: id, label, board: true, pressed: () => tab === id, x: b.x + 4 + i * 53, y: b.y + 3, w, h: 14, click: () => { tab = id; picked = null; Sound.play('select'); buildControls(); } }));
     const list = [...tabs, { id: 'close', label: 'Close', board: true, x: b.x + b.w - 41, y: b.y + 3, w: 37, h: 14, click: Game.closeMap }];
-    for (const e of entries()) { const [x, y] = spot(e, b.map), big = tab === 'valley', half = W > H ? 10 : 8; list.push({ id: e.id, entry: e, nav: true, label: nameOf(e), x: x - (big ? 22 : half), y: y - (big ? 22 : 16), w: big ? 45 : half * 2 + 1, h: big ? 30 : 19, click: pick(e) }); }
+    for (const e of entries()) { const [x, y] = spot(e, b.map), big = tab === 'valley', half = W > H ? 10 : 8; list.push({ id: e.id, entry: e, nav: true, label: e.name, x: x - (big ? 22 : half), y: y - (big ? 22 : 16), w: big ? 45 : half * 2 + 1, h: big ? 30 : 19, click: pick(e) }); }
     if (canGo()) list.push({ id: 'go', label: 'Go there', board: true, x: b.info.x, y: b.info.bottom - 16, w: Math.min(b.info.w, 92), h: 15, click: () => tab === 'here' ? Game.goTo(picked) : Game.travel(picked.id) });
     return list;
   }

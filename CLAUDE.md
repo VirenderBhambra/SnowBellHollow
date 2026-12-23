@@ -35,7 +35,7 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 | solid | `Solid.paint(parts,{yaw,size,half,top,low,rise,ink,marks,faces})` turns capsules and flat faces into a shaded pixel sprite; `crystal box drum` build faces |
 | figure, deer | 3D people (hats, coats, extras) and reindeer, built with solid |
 | props | big buildings, fences, carts |
-| train | `POSTS` (the four mail signs), `layRails`, `Train` (night train, its timetable), Dot, station furniture and buildings |
+| train | `POSTS` (the four mail signs), `layRails`, `Train` (`LINES`, the trains, their timetable), Dot, station furniture and buildings |
 | church | the church outside and in: art, churchyard and pew props, `Church` (walls, arches, beams, seats) |
 | audio | synth music and effects; `HYMNS`, organ, choir and spoken voices (`Sound.place sing chant`) |
 | service | `CONGREGATION` and their looks, `Service`: the loop of prayers and hymns, captions, poses |

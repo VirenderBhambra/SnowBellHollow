@@ -215,7 +215,7 @@ const View = (() => {
     if (o.gone?.()) return;
     if (o.art) settle(o.art);
     if (o.house) return house(o, levels, time);
-    if (o.deep && o.art) thick(o.art, o.artX ?? o.x, o.artTop ?? o.top, o.y, o.deep, o.open);
+    if (o.deep && o.art && !(o.train && g.globalAlpha < 1)) thick(o.art, o.artX ?? o.x, o.artTop ?? o.top, o.y, o.deep, o.open);
     if (o.still) board(o.art, o.x, o.top, o.y); else live(o, [o.x, o.top, o.w, o.h], o.y, () => o.draw(levels, time), undefined, FLICKER);
   }
   function sees(o) {                                     // is any of it on the screen?

@@ -64,7 +64,7 @@ function glowArt(r, color, squash = 1) {
 }
 function glow(g, x, y, r, color, alpha, squash = 1) {
   if (alpha <= 0) return;
-  if (g.glows) { const m = g.getTransform(); g.glows.push([x + m.e, y + m.f, r, color, alpha, squash]); return; }   // light adds up on the screen, not on a sheet (view.js)
+  if (g.glows) { const m = g.getTransform(), f = g.canvas.fine || 1; g.glows.push([(x * m.a + y * m.c + m.e) / f, (x * m.b + y * m.d + m.f) / f, r, color, alpha, squash]); return; }   // light adds up on the screen, not on a sheet (view.js)
   g.save();
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = alpha;
@@ -560,6 +560,7 @@ const LOOKS = {
   marlow: { coat: { c: '#26345e', t: '#ffd86b' }, light: '#3f5590', skin: '#8a5638', scarf: '#d2433f', beard: '#eceff5', hair: '#dfe5f0', hat: { shape: 'peak', c: '#26345e', t: '#ffd86b' } },
   posy: { coat: '#4a5a6c', light: '#66788c', skin: '#e0a57c', scarf: '#d2433f', apron: '#8a5a3c', hair: '#c2553d', hat: { shape: 'peak', c: '#5b3a4a', t: '#c98a52' } },
   quill: { coat: '#6b5a3c', light: '#8f7a52', skin: '#f0c4a0', scarf: '#4fa36b', hair: '#dfe5f0', bag: '#844c30', hat: { shape: 'flaps', c: '#8a5638', t: '#f7e6c8' } },
+  hattie: { coat: '#c98a2f', light: '#e8b04a', skin: '#c98d62', scarf: '#2c5088', hair: '#5b3128', hat: { shape: 'peak', c: '#2f6e50', t: '#ffd86b' } },
   tuck: { child: true, coat: '#d8708f', light: '#ff9ab8', skin: '#7a4a34', scarf: '#ffd86b', hat: { shape: 'peak', c: '#3f86a8', t: '#ffd86b' }, extra: { shape: 'glasses', c: '#2b3558' } },
   player: { coat: '#c2553d', light: '#e07a4f', skin: '#e0a57c', scarf: '#ffd86b', hat: '#3f9a6a' },
   lamplighter: { coat: '#2f6350', light: '#417f64', skin: '#e8b48c', scarf: '#d2433f', hair: '#c9d3e4', beard: '#eceff5', hat: 'top' },
