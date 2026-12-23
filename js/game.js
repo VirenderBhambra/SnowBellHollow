@@ -195,7 +195,7 @@ const Game = (() => {
     if (onward) follow();
   }
   function leave() { if (Night.on) return goHome(); if (visiting) return comeBack(); save(); Service.enter(false); state = null; sparks.length = 0; open('title', 'continue'); }
-  function stop() { keys.clear(); following = false; route = []; goal = wish = held = null; if (me) me.vx = me.vy = me.speed = 0; }
+  function stop() { keys.clear(); thumb = null; following = false; route = []; goal = wish = held = null; if (me) me.vx = me.vy = me.speed = 0; }
 
   /* ---------- talking ---------- */
   function tell(name, pages, then) { stop(); talk = { name, pages, page: 0, then, at: now }; open('talk'); }
@@ -512,9 +512,9 @@ const Game = (() => {
     const list = folk.map(f => ({ who: f, at: [f.x, f.y], y: f.y, reach: 20, box: [Math.round(f.x) - 20, Math.round(f.y) - 38, 40, 42], paint: p => drawFolk(p, f), label: 'Talk', act: () => greet(f) }));
     for (const m of Night.men) {
       const near = m.friend && far([m.x, m.y]) < 26;
-      if (now > m.dizzy) list.push({ who: m, behind: !Night.inBeam(m), quiet: !near && !Night.canThrow, at: [m.x, m.y], y: m.y, reach: m.friend ? 26 : Night.REACHES, box: [Math.round(m.x) - 20, Math.round(m.y) - 50, 40, 54], paint: p => Night.drawMan(p, m), label: m.friend ? 'Hug' : 'Throw', act: () => m.friend ? Night.hug(m) : Night.toss(m) });
+      if (now > m.dizzy) list.push({ who: m, behind: !Night.inBeam(m), quiet: !near && !Night.canThrow, spent: !m.friend && !Night.left, first: near, at: [m.x, m.y], y: m.y, reach: m.friend ? 26 : Night.REACHES, box: [Math.round(m.x) - 20, Math.round(m.y) - 50, 40, 54], paint: p => Night.drawMan(p, m), label: m.friend ? 'Hug' : 'Throw', act: () => m.friend ? Night.hug(m) : Night.toss(m) });
     }
-    World.LAMPS.forEach(([x, b], i) => { if (!state.lamps[i]) list.push(thing(objectAt(x, b), [x + 1, b + 1], 20, 'Light', () => Night.light(i))); });
+    World.LAMPS.forEach(([x, b], i) => { if (!state.lamps[i]) list.push({ ...thing(objectAt(x, b), [x + 1, b + 1], 20, 'Light', () => Night.light(i)), first: true }); });
     list.push(thing(World.houses.belfry.art, [722, 250], 24, 'Ring', Night.ring));
     return list;
   }
@@ -541,7 +541,8 @@ const Game = (() => {
     if (t.house?.shape) View.front(t.house, c, bx - 1, by - 1); else View.board(c, bx - 1, by - 1, t.y, t.who ? { dx: t.who.x - Math.round(t.who.x), iy: Math.round(t.y) } : {});
   }
   const canReach = t => far(t.at) < (t.reach || REACH);
-  const nearest = () => things().filter(t => canReach(t) && !t.behind).sort((a, b) => far(a.at) + (a.who === pet ? 14 : 0) - far(b.at) - (b.who === pet ? 14 : 0))[0];
+  const rank = t => far(t.at) + (t.who === pet ? 14 : t.first ? -99 : 0);             // the cat can wait; a dark lamp or a hug cannot
+  const nearest = () => things().filter(t => canReach(t) && !t.behind && !t.spent).sort((a, b) => rank(a) - rank(b))[0];
   function act() { if (fight) { const k = fight.kids.filter(k => k.up > .2)[0]; return k ? throwAt(k.f.x, 430) : throwAt(me.x, me.y - 60); } const t = nearest(); if (t) t.act(); }
 
   /* ---------- input: keys, or click where you want to go ---------- */
@@ -654,16 +655,46 @@ const Game = (() => {
     walkTo(...(found ? standBy(found) : [x, y]), quick);
     if (goal && !found) goal.shown = now + .6;
   }
+  /* ---------- the walking pad, on touch screens only ---------- */
+  const PAD = 54, touchy = matchMedia('(pointer: coarse)'), padded = () => (touchy.matches || !!document.body.dataset.touch) && !echo && !arriving && !visiting?.over;
+  const footroom = () => W < 260 && screen === 'village' && padded() ? PAD + 6 : 0;        // on a narrow screen words go above the pad
+  let thumb = null, didAt = -1e9;                          // thumb: the finger on the pad, and which way it leans
+  function lean(e) {
+    const c = controls.find(c => c.id === 'pad'); if (!c) { thumb = null; return; }
+    const dx = e.clientX / css - c.x - PAD / 2, dy = e.clientY / css - c.y - PAD / 2, d = Math.hypot(dx, dy); thumb = { id: e.pointerId, dx: d > 4 ? dx / d : 0, dy: d > 4 ? dy / d : 0 };
+  }
+  function touchPad(e) {
+    if (screen !== 'village' || !me) return;
+    const on = id => controls.some(c => c.id === id && c.el === e.target);
+    if (on('pad')) { following = false; route = []; goal = wish = held = null; me.seat = null; lean(e); }
+    else if (on('act')) { didAt = performance.now(); act(); }                            // at once: a second finger never sends a click
+    else if (e.pointerType === 'touch' && e.target === canvas && padded() && !controls.some(c => c.id === 'pad')) buildControls();        // the first touch on a computer with both
+  }
+  const padControls = () => padded() ? [{ id: 'pad', hold: true, label: 'Walking pad', x: 6, y: H - PAD - 8, w: PAD, h: PAD, click() {} },
+    { id: 'act', hold: true, label: 'Do the nearest thing', x: W - PAD - 6, y: H - 42, w: PAD, h: 28, click: () => { if (performance.now() - didAt > 500) act(); } }] : [];
+  function drawPad() {
+    const pad = controls.find(c => c.id === 'pad'), hit = controls.find(c => c.id === 'act'); if (!pad) return;
+    const arm = 18, mid = PAD / 2, x = pad.x + mid, y = pad.y + mid;
+    g.globalAlpha = .82;
+    for (const [grow, c] of [[1, WOOD.line], [0, WOOD.mid]]) { rect(g, pad.x - grow, y - arm / 2 - grow, PAD + grow * 2, arm + grow * 2, c); rect(g, x - arm / 2 - grow, pad.y - grow, arm + grow * 2, PAD + grow * 2, c); }
+    rect(g, x - arm / 2, pad.y, arm, PAD, WOOD.mid); rect(g, pad.x, y - arm / 2, PAD, 1, WOOD.hi); rect(g, x - arm / 2, pad.y, arm, 1, WOOD.hi);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const lit = thumb && thumb.dx * dx + thumb.dy * dy > .38; if (lit) rect(g, x + dx * 18 - 8, y + dy * 18 - 8, 16, 16, WOOD.light);
+      for (let i = 0; i < 5; i++) { const r = 21 - i, w = i * 2 + 1; dx ? rect(g, x + dx * r - (dx < 0 ? 1 : 0), y - i, 1, w, lit ? '#fff6cf' : '#ffd86b') : rect(g, x - i, y + dy * r - (dy < 0 ? 1 : 0), w, 1, lit ? '#fff6cf' : '#ffd86b'); }
+    }
+    const t = fight ? 'Throw' : nearest()?.label; g.globalAlpha = .92; if (t) board(g, hit.x, hit.y, hit.w, hit.h, t); g.globalAlpha = 1;
+  }
   const SHOWS = { cocoa: Cocoa, sled: Sled, drop: Drop, prism: Prism, trim: Trim, wardrobe: Wardrobe, mail: Mail };           // mini-games that take over the screen
   function listen() {
     Sled.listen(); Drop.listen(); Trim.listen(); Wardrobe.listen();
     canvas.addEventListener('pointerdown', e => { if (screen === 'village' && e.button === 0) { document.activeElement?.blur(); press(e); } });
     canvas.addEventListener('pointermove', e => { hover = e.pointerType === 'mouse' ? [e.clientX / css, e.clientY / css] : null; hoverAt = now; if (held) held = [e.clientX / css, e.clientY / css]; });
     canvas.addEventListener('pointerleave', () => { hover = null; });
-    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { held = null; });
+    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { held = null; if (thumb?.id === e.pointerId) thumb = null; if (controls.some(c => c.id === 'act' && c.el === e.target)) didAt = performance.now(); });
+    addEventListener('pointerdown', touchPad); addEventListener('pointermove', e => { if (thumb?.id === e.pointerId) lean(e); });
     addEventListener('keydown', e => { if (e.key === 'Shift') keys.add('Shift'); });
     addEventListener('keyup', e => { keys.delete(e.code); if (e.key === 'Shift') keys.delete('Shift'); });
-    addEventListener('blur', () => { keys.clear(); held = null; });
+    addEventListener('blur', () => { keys.clear(); held = thumb = null; });
     addEventListener('pagehide', save);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); save(); } });
   }
@@ -674,9 +705,10 @@ const Game = (() => {
   function walk(dt) {
     let dx = 0, dy = 0;
     for (const k of keys) if (MOVES[k]) { dx += MOVES[k][0]; dy += MOVES[k][1]; }
+    if (thumb) { dx += thumb.dx; dy += thumb.dy; }
     if (held && now > replanAt) { replanAt = now + .1; const [x, y] = View.ground(...held); if (now - tapAt > .2 && Math.hypot(x - me.x, y - me.y) > 6) walkTo(x, y, me.run); }     // keep following a held pointer
     if (wish?.who && goal && now > replanAt) { replanAt = now + .25; const t = things().find(v => v.who === wish.who); if (t) { wish = t; const [x, y] = standBy(t); if (Math.hypot(goal[0] - x, goal[1] - y) > 5) walkTo(x, y, me.run); } }
-    const oldX = me.x, oldY = me.y, top = ball && now - (ball.pushed || 0) < .2 ? 52 : Night.on ? CREEP : following ? DASH : keys.has('Shift') || (me.run && route.length) ? RUN : WALK;
+    const oldX = me.x, oldY = me.y, top = ball && now - (ball.pushed || 0) < .2 ? 52 : Night.on ? CREEP : following ? DASH : keys.has('Shift') || thumb || (me.run && route.length) ? RUN : WALK;
     if (route.length && !dx && !dy) {
       let remaining = 0, at = [me.x, me.y]; for (const p of route) { remaining += Math.hypot(p[0] - at[0], p[1] - at[1]); at = p; }
       me.speed += (Math.min(top, 26 + remaining * 5) - me.speed) * (1 - Math.exp(-dt * 11));                             // ease in, ease out
@@ -756,6 +788,7 @@ const Game = (() => {
     if (Night.on) { Night.update(dt, hover && hoverAt > movedAt ? View.ground(...hover) : null); if (screen === 'village') folk.forEach(f => wander(f, dt)); return; }
     if (screen === 'village' && fight) updateFight(dt);
     if (echo) updateEcho();
+    if (!state) return;                                  // you walked away from a calendar game
     if (plough) updatePlough();
     if (state.area === 'station') { Train.update(dt, !(me.y > 168 && me.y < 210 && me.x > 356 && me.x < 414) && !(pet.y > 172 && pet.y < 206), state.quest > 21); if (state.quest === 20 && !settings.calm && now > (jingled || 0)) { jingled = now + 3.5; if (far(WAGON) < 220) { Sound.play('jingle'); splat(WAGON[0], WAGON[1] - 34, 5); } } }
     if (screen !== 'village') return;                    // walking up to something can open a conversation
@@ -923,7 +956,7 @@ const Game = (() => {
   // What is being said or sung, along the bottom. In a hymn the words turn gold as they are sung.
   function drawWords() {
     const l = Service.line; if (!l) return;
-    const lines = wrapText(l.words, Math.min(W - 28, 260)), h = lines.length * 11 + 13, top = H - h - (W < H ? 16 : 6), hymn = Service.mode === 'hymn', all = l.words.length, wide = Math.min(W, 330), left = (W - wide) >> 1;
+    const lines = wrapText(l.words, Math.min(W - 28, 260)), h = lines.length * 11 + 13, top = H - h - (W < H ? 16 : 6) - footroom(), hymn = Service.mode === 'hymn', all = l.words.length, wide = Math.min(W, 330), left = (W - wide) >> 1;
     const f = g.createLinearGradient(left, 0, left + wide, 0); f.addColorStop(0, 'rgba(18,8,26,0)'); f.addColorStop(.16, 'rgba(18,8,26,.82)'); f.addColorStop(.84, 'rgba(18,8,26,.82)'); f.addColorStop(1, 'rgba(18,8,26,0)');
     g.fillStyle = f; g.fillRect(left, top, wide, h);
     textCentered(g, hymn ? Service.title : l.who === 'All' ? `Everyone: ${Service.title}` : l.who, W / 2, top + 3, '#e0a83c');
@@ -941,7 +974,7 @@ const Game = (() => {
     const mark = questSpot();
     if (mark && !titles.length && screen === 'village') {                  // an arrow above the goal, or at the edge of the screen towards it, with how far it is
       const bob = settings.calm ? 0 : Math.round(Math.sin(now * 5) * 1.5), tall = (step().area || 'hollow') === state.area && step().tall || 27;
-      const tx = View.X(...mark), ty = View.Y(mark[1], tall), x = Math.round(Math.max(12, Math.min(W - 12, tx))), my = Math.round(Math.max(46, Math.min(H - 24, ty)));
+      const tx = View.X(...mark), ty = View.Y(mark[1], tall), x = Math.round(Math.max(12, Math.min(W - 12, tx))), my = Math.round(Math.max(46, Math.min(H - 24 - footroom(), ty)));
       if (Math.abs(tx - x) < 6 && Math.abs(ty - my) < 6) sprite(g, ['.ooooooo.', 'oyyyyyyyo', '.oyyyyyo.', '..oyyyo..', '...oyo...', '....o....'], { o: '#5b3128', y: '#ffd86b' }, x - 4, my + bob);
       else {
         const a = Math.atan2(ty - my, tx - x), steps = `${Math.max(1, Math.round(far(mark) / 14))} m`, sw = textWidth(steps); pointer(x + Math.round(Math.cos(a) * bob), my + Math.round(Math.sin(a) * bob), a);
@@ -955,8 +988,8 @@ const Game = (() => {
       const t = pointed || (!route.length && !fight && !echo && !me.seat && (!bubble || now > bubble.until) ? nearest() : null), quiet = (t?.who === pet || t?.quiet) && t !== pointed;
       if (t && !quiet && !(bubble && now < bubble.until && pointed && far(t.at) < 60)) speech(g, t.label, Math.round(View.X(...t.at)), Math.max(38, Math.round(View.Y(t.at[1], Math.min(48, t.at[1] - t.box[1]))) - 18));
     }
-    if (screen === 'village') drawTitle();
-    if (toast && now < toast.until && screen === 'village') { const tw = textWidth(toast.s) + 14, x = (W - tw) >> 1, ty = H - 26 - (World.indoors ? 34 : 0); back(x, ty, tw, 15); textCentered(g, toast.s, W / 2, ty + 4, '#ffe27d'); }
+    if (screen === 'village') { drawPad(); drawTitle(); }
+    if (toast && now < toast.until && screen === 'village') { const tw = textWidth(toast.s) + 14, x = (W - tw) >> 1, ty = H - 26 - (World.indoors ? 34 : 0) - footroom(); back(x, ty, tw, 15); textCentered(g, toast.s, W / 2, ty + 4, '#ffe27d'); }
     controls.filter(c => c.board).forEach(drawBoard);
   }
   const talkBox = () => { const w = Math.min(W - 24, 270), h = 26 + 10 * Math.max(...talk.pages.map(p => wrapText(p, w - 16).length)); return { x: (W - w) >> 1, y: View.Y(me.y) > H * .64 ? 40 : H - h - (W < H ? 30 : 12), w, h }; };           // never over the people talking
@@ -969,7 +1002,7 @@ const Game = (() => {
     if (shown >= page.length && (settings.calm || now % 1 < .6)) sprite(g, ['aaaaa', '.aaa.', '..a..'], { a: '#a8323f' }, b.x + b.w - 11, b.y + b.h - 7);
   }
   function frame(dt, time) {
-    update(dt);
+    update(dt); if (!state) return;                      // a calendar door has just closed: the village is gone
     if (SHOWS[screen]) { SHOWS[screen].draw(time); return; }
     drawWorld(time);
     if (screen === 'village' || screen === 'talk') drawHud(time);
@@ -990,7 +1023,7 @@ const Game = (() => {
       return [{ id: 'menu', label: 'Menu', board: true, x: W - 42, y: 8, w: 36, h: 14, click: () => { Sound.play('select'); stop(); open('menu'); } },
         ...(Night.on || visiting ? [] : [{ id: 'map', label: 'Map', board: true, x: W - 80, y: 8, w: 32, h: 14, click: openMap }]),
         ...(echo ? NOTES.map(([label], i) => ({ id: 'note' + i, tone: i, label: `${label} note`, x: (W >> 1) - 66 + i * 45, y: H - 42, w: 42, h: 34, click: () => blow(i) })) : []),
-        { id: 'goal', label: `${step().goal()}. Walk there`, x: 5, y: W < 260 ? 23 : 21, w: textWidth(step().goal()) + 20, h: 13, click: follow }];
+        { id: 'goal', label: `${step().goal()}. Walk there`, x: 5, y: W < 260 ? 23 : 21, w: textWidth(step().goal()) + 20, h: 13, click: follow }, ...padControls()];
     },
   };
 })();
