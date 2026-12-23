@@ -36,7 +36,7 @@ function layout() {
   const ground = wide ? H - 42 : Math.max(134, Math.round(H * .56));
   L = wide
     ? { wide, ground, village: Math.round(W * .675), signX: Math.max(72, Math.round(W * .24)), signBase: H - 8, logoY: Math.round(H * .04) }
-    : { wide, ground, village: W >> 1, signX: W >> 1, signBase: Math.min(H - 6, ground + 150), logoY: Math.max(0, (ground - 134) >> 1) };
+    : { wide, ground, village: W >> 1, signX: W >> 1, signBase: Math.min(H - 16, ground + 150), logoY: Math.max(0, (ground - 134) >> 1) };
   aimCamera();
   paintBackground();
   Life.layout();
@@ -110,6 +110,7 @@ function updateLights(dt) {
 /* ---------- screens and controls ---------- */
 let screen = 'title', controls = [];
 const PANEL_W = 168;
+const CREDIT = { by: 'Created by Virender Bhambra', href: 'https://github.com/VirenderBhambra', mark: ['#.......#', '##.....##', '#########', '#########', '##.###.##', '#########', '.#######.', '#..###...', '.#####...', '...###...'] };
 function open(next, focusId) {
   if (next === 'village' && Game.visiting && !Game.visiting.over && !['fight', 'whistle'].includes(Game.visiting.id)) return Game.comeBack();      // a calendar door leads back to the calendar
   screen = next;
@@ -134,7 +135,9 @@ function describeControls() {
       { id: 'tree', label: 'Light the Christmas tree', pressed: () => lit[TREE].on, click: () => setLight(TREE, !lit[TREE].on), place: () => onScreen(L.village - 18, L.treeBase - 78, 36, 66, L.treeBase) },
       { id: 'lamp', label: 'Light the street lamp', pressed: () => lit[LAMP].on, click: () => setLight(LAMP, !lit[LAMP].on), place: () => onScreen(L.lamp[0] - 5, L.lamp[1] - 36, 12, 36, L.lamp[1]) },
       { id: 'cat', label: 'Pet the cat', click: () => { happyUntil = now + 1.8; Sound.play('meow'); if (++pets % 3 === 0) Surprises.start('kitten'); }, x: L.signX + 21, y: L.signBase - 15, w: 18, h: 17 }];
-    return [...sign, ...scene.map(c => c.place ? seen(c) : c)];
+    const wide = textWidth(CREDIT.by) + 21 + (L.wide ? textWidth('GitHub') + 4 : 0);      // a narrow screen has room for the GitHub cat only
+    const credit = { id: 'credit', label: `${CREDIT.by}. Open GitHub in a new tab`, href: CREDIT.href, nav: true, x: L.wide ? W - wide - 4 : (W - wide) >> 1, y: H - 16, w: wide, h: 14 };
+    return [...sign, credit, ...scene.map(c => c.place ? seen(c) : c)];
   }
   if (!PANELS[screen]) return screen === 'dread' ? Dread.controls() : screen === 'calendar' ? Advent.controls() : Game.controls();
   const { rows = () => [], buttons } = PANELS[screen], list = rows(), lines = linesOf(screen);
@@ -192,11 +195,13 @@ function buildControls() {
   const focused = controls.find(c => c.el === document.activeElement)?.id;
   controls = describeControls();
   controlsEl.replaceChildren(...controls.map(c => {
-    const el = c.el = document.createElement(c.range ? 'input' : 'button');
+    const el = c.el = document.createElement(c.range ? 'input' : c.href ? 'a' : 'button');
     if (c.range) {
       Object.assign(el, { type: 'range', min: 0, max: 5, step: 1, value: settings[c.range] });
       el.setAttribute('aria-label', c.label);
       el.addEventListener('input', () => { settings[c.range] = +el.value; applySettings(); Sound.play('move'); });
+    } else if (c.href) {
+      Object.assign(el, { href: c.href, target: '_blank', rel: 'noopener', textContent: c.label });
     } else {
       el.type = 'button';
       el.textContent = c.label + (c.note ? `, ${c.note}` : '');
@@ -217,7 +222,7 @@ function buildControls() {
 
 // People walk in front of the buildings, so a click on a person counts for them, not the wall behind.
 controlsEl.addEventListener('click', e => {
-  if (e.detail && screen === 'title' && !controls.find(c => c.el === e.target)?.board && Life.greet(e.clientX / css, e.clientY / css)) e.stopPropagation();
+  if (e.detail && screen === 'title' && !controls.some(c => c.el === e.target && (c.board || c.href)) && Life.greet(e.clientX / css, e.clientY / css)) e.stopPropagation();
 }, true);
 canvas.addEventListener('mousedown', e => e.preventDefault());   // a click beside the buttons must not take the keyboard away from them
 addEventListener('pointerdown', () => Sound.start());
@@ -251,6 +256,14 @@ function snowfall(time, driftX = 0, driftY = 0) {             // drift keeps the
 const isHot = c => c.hover || (c.el === document.activeElement && c.el.matches(':focus-visible'));
 function drawBoard(c) { board(g, c.x + (isHot(c) && !c.disabled ? 2 : 0) + (screen === 'title' ? Math.round(stage.swing * (1 + c.y % 3 * .3)) : 0), c.y, c.w, c.h, c.label, { hot: isHot(c), disabled: c.disabled }); }
 
+function drawCredit() {
+  const c = controls.find(c => c.href), ink = isHot(c) ? '#ffe27d' : '#f2f9ff', y = c.y + 4, cat = c.x + 5 + textWidth(CREDIT.by) + 5;
+  g.fillStyle = 'rgba(20,16,40,.72)'; g.fillRect(c.x, c.y, c.w, c.h);
+  text(g, CREDIT.by, c.x + 5, y, ink);
+  CREDIT.mark.forEach((row, j) => [...row].forEach((dot, i) => { if (dot === '#') rect(g, cat + i, c.y + 2 + j, 1, 1, ink); }));
+  if (L.wide) text(g, 'GitHub', cat + 13, y, ink);
+  if (isHot(c)) rect(g, c.x + 5, c.y + c.h - 2, c.w - 10, 1, ink);
+}
 function drawTitle(time) {
   const bob = settings.calm ? 0 : Math.round(Math.sin(time * 1.1));
   const lx = L.signX - (logo.canvas.width >> 1), ly = L.logoY + bob;
@@ -262,6 +275,7 @@ function drawTitle(time) {
   rect(g, x - 4, b - 99, 8, 99, WOOD.line); rect(g, x - 3, b - 98, 6, 98, WOOD.dark); rect(g, x + 1, b - 98, 2, 98, WOOD.mid);
   rect(g, x - 5, b - 101, 10, 3, SNOW.hi);
   controls.filter(c => c.board).forEach(drawBoard);
+  drawCredit();
   Life.drawRobin();
   disc(g, x, b + 1, 9, SNOW.light, .3); disc(g, x + 2, b, 6, SNOW.hi, .3);
   cat(g, x + 24, b, time, now < happyUntil);

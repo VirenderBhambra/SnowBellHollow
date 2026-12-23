@@ -1,7 +1,7 @@
 # Progress
 
 ## Built
-- **Start screen**: living 3D village on an endless loop (people light bulbs, cake delivery, tree lighting), animals, footprints on clicked snow, clickable objects, random surprises, random carols, settings (music, sound, calm).
+- **Start screen**: living 3D village on an endless loop (people light bulbs, cake delivery, tree lighting), animals, footprints on clicked snow, clickable objects, random surprises, random carols, settings (music, sound, calm), and a "Created by" line that links to GitHub (`CREDIT` in title.js).
 - **Village (Hollow)**: walk by click, WASD or arrows, or on touch screens a walking pad and an action button; E acts, G follows the goal, M opens the map. Villagers, cat, lamps, houses, stalls, pond.
 - **Frostpine Woods**: ranger camp, glowing reindeer tracks, sled run, snowball fight with Juno, spring, hidden glade.
 - **Crystal Caves**: Opal's camp, three great crystals, sleeping bear, Nutmeg's nook.
