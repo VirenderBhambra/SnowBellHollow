@@ -247,5 +247,5 @@ const Manor = (() => {
     o.limb([-.045, -.05, -.03], [.045, -.05, -.03], .006, .006, 'iron', { seg: 5 }); for (const e of [-1, 1]) o.limb([e * .045, -.05, -.03], [e * .055, -.15, -.03], .005, .005, 'iron', { seg: 5 }); o.put(0, -.33, -.03, 0, () => { o.lathe([[.065, 0], [.07, .012], [.05, .025]], 'iron'); o.lathe([[.05, .15], [.068, .16], [.04, .185], [.02, .2]], 'iron'); for (const a of [.78, 2.35, 3.92, 5.5]) o.limb([Math.sin(a) * .055, .02, Math.cos(a) * .055], [Math.sin(a) * .055, .155, Math.cos(a) * .055], .005, .005, 'iron', { seg: 4 }); o.lathe([[.018, .02], [.018, .06]], 'linen', { seg: 8 }); o.lathe([[0, .062], [.015, .08], [.01, .105], [0, .13]], '#ffd27a', { seg: 7, glow: 3.4 }); });
     return o.done();
   }
-  return { house, beast, pose, nut, bell, flames, hand, ROOMS, roomAt, HIGH, STRIDE, get solids() { return solids; } };
+  return { maker, house, beast, pose, nut, bell, flames, hand, ROOMS, roomAt, HIGH, STRIDE, get solids() { return solids; } };
 })();

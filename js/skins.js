@@ -125,23 +125,52 @@ const Skins = (() => {
   const SITTERS = ['granny', 'postie', 'lamplighter'];
   SITTERS.forEach((l, i) => { add('face' + i, portrait(l, false)); add('odd' + i, portrait(l, true)); });
 
+  /* ---------- the station and its trains (glass.js draws these; the house above does without) ---------- */
+  const HOUSE = names.length;
+  add('powder', (x, y, o) => { const c = cloud(1, x, y), f = cloud(2, x, y); tint(o, [206, 220, 240], .8 + c * .24); if (hash(x, y) > .992) tint(o, [255, 255, 255], 1); o.h = c * .7 + f * .3; o.s = .35; });
+  add('ballast', (x, y, o) => { let best = 9, own = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const u = (x >> 3) + i, v = (y >> 3) + j, a = hash(u & 31, v & 31), d = Math.hypot((u + .2 + a * .6) * 8 - x, (v + .2 + hash(v & 31, u & 31) * .6) * 8 - y); if (d < best) { best = d; own = a; } } const snow = step(.42, .62, cloud(1, x, y)); tint(o, [88, 88, 104], .55 + own * .6 - best * .05); blend(o, [190, 206, 230], snow * (best < 4 ? .75 : .3)); o.h = clamp(1 - best / 6); o.s = .15; });
+  add('paving', (x, y, o) => { const row = y >> 6, xx = (x + (row & 1) * 32) & 255, u = xx & 63, v = y & 63, e = Math.min(u, v, 63 - u, 63 - v), own = hash(xx >> 6, row + 40), c = cloud(2, x, y); tint(o, [126, 122, 134], e < 1 ? .35 : .72 + own * .22 + (c - .5) * .25); blend(o, [200, 214, 236], step(.6, .8, cloud(0, x, y)) * .55); o.h = e < 1 ? 0 : e < 3 ? .6 : .75 + c * .12; o.s = .25; });
+  add('ice', (x, y, o) => { const c = cloud(0, x, y), crack = Math.abs(cloud(0, x + 90, y + 30) - .5) < .008; tint(o, [92, 140, 178], .6 + c * .5); if (crack) tint(o, [214, 236, 250], 1); o.h = .5 + cloud(1, x, y) * .1; o.s = .95; });
+  add('marble', (x, y, o) => { const n = (x >> 6) + (y >> 6), u = x & 63, v = y & 63, e = Math.min(u, v, 63 - u, 63 - v), d = Math.abs(u - 32) + Math.abs(v - 32), vein = Math.abs(cloud(0, x + n * 40, y) - .5) < .012; tint(o, d < 13 ? [122, 44, 48] : n & 1 ? [206, 194, 172] : [64, 82, 88], .85 + cloud(1, x, y) * .2); if (vein) blend(o, [240, 232, 214], .4); if (e < 1) tint(o, [40, 34, 38], 1); o.h = e < 1 ? .2 : .8; o.s = .95; });
+  add('velvet', (x, y, o) => { const u = (x + (y >> 5 & 1) * 16) % 32 - 16, v = y % 32 - 16, d = Math.abs(u) + Math.abs(v), b = Math.hypot(u, v); tint(o, [142, 34, 44], .62 + clamp(b / 20) * .5 + cloud(2, x, y) * .16); o.h = clamp(b / 14) - (Math.abs(d - 16) < 1 ? .25 : 0); o.s = .22; if (b < 2.4) { tint(o, [214, 160, 74], 1); o.h = .9; o.s = .9; } });
+  add('inlay', (x, y, o) => {                              // polished coach panels with a line of brass and a star
+    const u = x & 127, v = y & 127, e = Math.min(u, v, 127 - u, 127 - v), g = Math.sin((x + cloud(0, x, y >> 2) * 30) * .55) * .5 + .5, a = Math.abs(u - 64), b = Math.abs(v - 64); tint(o, [118, 62, 38], .72 + g * .16 + cloud(2, x, y >> 3) * .2); o.h = e < 5 ? .85 : e < 9 ? .45 : .7; o.s = .75; if (e === 12 || e === 13) { tint(o, [220, 168, 78], 1); o.s = 1; } if (a * b < 34 && a + b < 26) { tint(o, a + b < 9 ? [232, 190, 104] : [54, 30, 26], 1); o.s = .9; }
+  });
+  add('runner', (x, y, o) => { const u = x & 127, e = Math.min(u, 127 - u), w = ((x + y * 2) & 3) * .05, d = Math.abs(u - 64) + Math.abs((y & 63) - 32); let c = [30, 58, 72]; if (e < 5) c = [200, 160, 88]; else if (e < 11) c = [118, 30, 38]; else if (d < 9) c = [200, 160, 88]; else if (d < 20) c = [118, 30, 38]; else if (d > 26 && d < 29) c = [200, 160, 88]; tint(o, c, .75 + w + cloud(2, x, y) * .3); o.h = .5 + ((x ^ y) & 1) * .2; o.s = .03; });
+  add('emboss', (x, y, o) => { const u = (x & 63) - 32, v = (y & 63) - 32, r = Math.hypot(u, v), p = Math.sin(Math.atan2(v, u) * 8) * 4; const on = Math.abs(r - 20 - p) < 2 || r < 6; tint(o, [214, 200, 172], .8 + cloud(1, x, y) * .16); o.h = on ? .95 : .55; o.s = .3; if (Math.max(Math.abs(u), Math.abs(v)) > 30) { tint(o, [196, 150, 78], .9); o.h = .9; o.s = .8; } });
+  add('nightpane', (x, y, o) => {                          // arched station glass, lit from inside
+    const u = x & 63, v = y & 63, bar = u < 3 || v < 3; tint(o, bar ? [54, 40, 44] : [255, 196, 112], bar ? 1 : .72 + cloud(1, x, y) * .36); o.h = bar ? 1 : .4; o.s = .6;
+  });
+  const drawn = paint => { let d; return (x, y, o) => { if (!d) { const c = sketch(N, N), p = c.getContext('2d', { willReadFrequently: true }); paint(p); d = p.getImageData(0, 0, N, N).data; } const i = (y * N + x) * 4; tint(o, [d[i], d[i + 1], d[i + 2]], 1); o.a = d[i + 3] > 120 ? 1 : 0; o.h = .5; o.s = .25; }; };
+  const big = (p, s, cx, y, k, c, back) => { p.save(); p.translate(Math.round(cx - textWidth(s) * k / 2), y); p.scale(k, k); if (back) text(p, s, 1, 1, back); text(p, s, 0, 0, c); p.restore(); };
+  // Eight signs on one sheet, each 256 by 32. SIGNS[i] is the i-th from the top.
+  const SIGNS = ['SNOWBELL STATION', 'TICKETS', 'NORTH POLE EXPRESS', 'PLATFORM 9 AND A BIT', 'TEA ROOM', 'MIND THE GAP', 'DINING CAR', 'LOST LUGGAGE'];
+  add('signs', drawn(p => SIGNS.forEach((s, i) => { const y = i * 32; px(p, 0, y, 256, 32, '#d8a24a'); px(p, 3, y + 3, 250, 26, i % 2 ? '#7a2430' : '#1f3a5e'); px(p, 3, y + 3, 250, 2, 'rgba(255,255,255,.25)'); big(p, s, 128, y + 9, 2, '#fff3dc', '#120c1c'); })));
+  add('times', drawn(p => {                                // the departures board
+    px(p, 0, 0, 256, 256, '#6b4632'); px(p, 8, 8, 240, 240, '#12101c'); big(p, 'DEPARTURES', 128, 16, 2, '#ffd86b'); [['23:55', 'NORTH POLE', 'HERE'], ['00:10', 'CAVES', 'ON TIME'], ['00:25', 'WOODS', 'LATE'], ['00:40', 'LAKE', 'THIN ICE'], ['01:00', 'BED', 'SOON'], ['07:00', 'BREAKFAST', 'HOPE SO']].forEach(([a, b, c], i) => { const y = 48 + i * 32; px(p, 14, y - 6, 228, 26, '#1c1828'); for (const [s, x, k] of [[a, 20, '#8ff0e0'], [b, 74, '#fff3dc'], [c, 186, i ? '#ffb45a' : '#7dff9a']]) text(p, s, x, y + 3, k); });
+  }));
+  const poster = (sky, hillc, words, art) => drawn(p => { px(p, 0, 0, 256, 256, '#e8d8b4'); px(p, 14, 14, 228, 228, sky); disc(p, 128, 250, 120, hillc, .55); art(p); px(p, 14, 206, 228, 36, '#e8d8b4'); big(p, words, 128, 214, 2, '#a8323f'); });
+  add('posterA', poster('#1c3a6a', '#dce8f8', 'VISIT WINTER', p => { disc(p, 186, 60, 20, '#fff3c4'); for (const [x, h] of [[60, 90], [96, 66], [190, 80]]) pine(p, x, 200, h, PINE_NEAR, SNOW.hi); }));
+  add('posterB', poster('#7a2a3c', '#f7efe2', 'HOT COCOA', p => { disc(p, 128, 128, 52, '#1f3a5e'); px(p, 92, 100, 72, 70, '#fff3dc'); px(p, 92, 100, 72, 10, '#6b3a28'); for (const x of [110, 130, 148]) disc(p, x, 100, 9, '#ffffff'); }));
+  add('ledger', (x, y, o) => { const r = y % 24, n = hash(x >> 4, y / 24 | 0); tint(o, [226, 212, 178], .85 + cloud(1, x, y) * .15); if (r > 9 && r < 14 && n > .25 && x > 16 && x < 240) tint(o, [70, 60, 80], 1); o.h = .5; o.s = .1; });
+
   const id = name => { const i = names.indexOf(name); if (i < 0) throw Error('No such material: ' + name); return i; };
   // A flat colour, for toys and other small things: a place on the swatch sheet instead of a sheet of its own.
   function flat(colour) {
     const c = hex(colour), key = c.join(); let i = swatches.findIndex(s => s.join() === key); if (i < 0) i = swatches.push(c) - 1;
     return { layer: 0, uv: [((i & 15) + .5) / 16, ((i >> 4) + .5) / 16] };
   }
-  function build() {                                     // every sheet as [colour + cut-out] and [bumps + gloss]
-    const size = N * N * 4, colour = new Uint8Array(size * names.length), bumps = new Uint8Array(size * names.length), high = new Float32Array(N * N);
-    painters.forEach((paint, l) => {
-      const at = l * size, o = {};
+  function build(use = names.slice(0, HOUSE).map((_, i) => i)) {      // every sheet as [colour + cut-out] and [bumps + gloss]
+    const size = N * N * 4, colour = new Uint8Array(size * use.length), bumps = new Uint8Array(size * use.length), high = new Float32Array(N * N);
+    use.forEach((l, page) => {
+      const paint = painters[l], at = page * size, o = {};
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, p = at + i * 4; o.r = o.g = o.b = 0; o.h = .5; o.s = 0; o.a = 1; paint(x, y, o); high[i] = o.h; colour[p] = clamp(o.r, 0, 255); colour[p + 1] = clamp(o.g, 0, 255); colour[p + 2] = clamp(o.b, 0, 255); colour[p + 3] = o.a * 255; bumps[p + 3] = clamp(o.s) * 255; }
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const p = at + (y * N + x) * 4, h = (i, j) => high[(j & 255) * N + (i & 255)], dx = (h(x - 1, y) - h(x + 1, y)) * 1.5, dy = (h(x, y - 1) - h(x, y + 1)) * 1.5, n = l ? 1 / Math.hypot(dx, dy, 1) : 1;
         bumps[p] = (l ? dx * n * .5 + .5 : .5) * 255; bumps[p + 1] = (l ? dy * n * .5 + .5 : .5) * 255; bumps[p + 2] = (n * .5 + .5) * 255;
       }
     });
-    return { size: N, layers: names.length, colour, bumps };
+    return { size: N, layers: use.length, colour, bumps };
   }
-  return { build, id, flat };
+  return { build, id, flat, SIGNS };
 })();

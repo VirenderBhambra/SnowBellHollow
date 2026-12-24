@@ -75,6 +75,17 @@ const World = (() => {
     return best;
   }
 
+  // The same distance for a whole area full of rails: each square of the map only knows the pieces of line near it. Anything beyond FAR counts as FAR.
+  const FAR = 40, PATCH = 32;
+  function nearLines(lines) {
+    const patches = new Map(), key = (c, r) => (r + 64) * 4096 + c + 64;
+    for (const line of lines) for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1], [bx, by] = line[i], cell = v => Math.floor(v / PATCH);
+      for (let r = cell(Math.min(ay, by) - FAR); r <= cell(Math.max(ay, by) + FAR); r++) for (let c = cell(Math.min(ax, bx) - FAR); c <= cell(Math.max(ax, bx) + FAR); c++) { const k = key(c, r); if (!patches.has(k)) patches.set(k, []); patches.get(k).push([line[i - 1], line[i]]); }
+    }
+    return (x, y) => { const near = patches.get(key(Math.floor(x / PATCH), Math.floor(y / PATCH))); return near ? Math.min(FAR, lineDistance(near, x, y)) : FAR; };
+  }
+
   /* ---------- the areas ----------
      water(x, y) is below .92 on ice and up to 1.03 on its bank. exits: where you walk out, which way, and where you
      appear when you come back. houses: [id, building, x, base, the lamp that lights it]. */
@@ -136,7 +147,7 @@ const World = (() => {
         ['wagon', 540, 406, 1], ['wagon', 664, 406, 2], ['wagon', 566, 452, 0], ['wagon', 632, 452, 3], ['buffer', 690, 452], ['barrels', 648, 346], ['crates', 562, 348], ['woodpile', 676, 340], ['stump', 428, 484], ['axe', 396, 452], ['hay', 494, 494], ['trough', 524, 496],
         ...[288, 306, 324, 442, 460, 478].map(x => ['picket', x, 142]), ...[100, 118, 136].map(x => ['fenceH', x, 330]), ['crates', 126, 392], ['barrels', 140, 436], ['sledge', 300, 430], ['birdtable', 336, 380],
         ['buffer', Train.BAY - 8, 274], ['bench', 740, 224], ['gifts', 768, 240], ['cane', 784, 224],                                                                                              // platform two
-        ...[712, 730, 748, 766, 814, 832, 850, 914, 932, 950, 998, 1016, 1034, 1052].map(x => ['picket', x, 290]), ['levers', 884, 306], ['ways', 836, 316], ['bench', 784, 306], ['bench', 974, 308], ['trolley', 734, 340], ['crates', 932, 346], ['market', 822, 374, 2], ['barrels', 860, 372], ['woodpile', 1000, 344], ['sacks', 908, 382], ['cane', 760, 334], ['cane', 1064, 292],      // where the lines meet
+        ...[712, 730, 748, 766, 814, 832, 850, 914, 932, 950, 998, 1016, 1034, 1052].map(x => ['picket', x, 290]), ['levers', 884, 306], ['ways', 836, 316], ['bench', 784, 306], ['stile', 966, 292], ['bench', 1026, 308], ['trolley', 734, 340], ['crates', 932, 346], ['market', 822, 374, 2], ['barrels', 860, 372], ['woodpile', 1000, 344], ['sacks', 908, 382], ['cane', 760, 334], ['cane', 1064, 292],      // where the lines meet
         ['bench', 664, 136], ['bench', 1000, 136], ['birdtable', 840, 136], ['sledge', 1130, 132], ...[560, 578, 596, 880, 898, 916].map(x => ['picket', x, 142]),                                    // the path north of the lines
         ['wagon', 940, 490, 1], ['hay', 776, 446], ['trough', 800, 462], ['bench', 914, 452], ['sacks', 1020, 462], ['crates', 1166, 456], ['barrels', 1190, 470], ['woodpile', 980, 446], ['sledge', 726, 500], ['birdtable', 840, 500], ['stump', 1146, 486], ['axe', 1164, 484], ['cane', 1034, 464], ['cane', 1154, 464], ['crates', 1216, 428], ['bench', 1190, 420]],      // the engine shed
       pines: [[96, 128], [124, 136], [156, 126], [186, 138], [214, 124], [310, 126], [336, 130], [430, 124], [456, 130], [490, 126], [522, 132], [540, 122], [700, 126], [728, 132], [760, 122], [796, 130], [946, 126], [970, 130], [1050, 124], [1084, 130], [1180, 126], [1214, 130], [88, 232], [112, 250], [142, 234], [98, 276], [128, 296], [166, 246], [92, 352], [112, 368], [104, 456], [128, 492], [166, 502], [262, 494], [292, 508], [324, 496], [352, 510], [354, 436], [560, 512], [700, 508], [446, 512], [494, 298], [520, 306], [474, 316],
@@ -165,7 +176,8 @@ const World = (() => {
   };
   const inside = shape ? carved : (x, y) => x > 62 + edge(y) && x < WIDTH - 62 + edge(y + 90) && y > 100 + edge(x) && y < HEIGHT - 52 + edge(x + 200) && (!bounds || bounds(x, y));
   const onIce = (x, y) => water(x, y) < .92;
-  const pathDistance = (x, y) => Math.min(Math.max(0, Math.hypot((x - square[0]) / square[2], (y - square[1]) / square[3]) - 1) * 40, lineDistance(paths, x, y), deck ? Math.hypot(Math.max(deck[0] - x, 0, x - deck[0] - deck[2]), Math.max(deck[1] - y, 0, y - deck[1] - deck[3])) : 1e9);
+  let toPath;
+  const pathDistance = (x, y) => Math.min(Math.max(0, Math.hypot((x - square[0]) / square[2], (y - square[1]) / square[3]) - 1) * 40, (toPath ||= nearLines(paths))(x, y), deck ? Math.hypot(Math.max(deck[0] - x, 0, x - deck[0] - deck[2]), Math.max(deck[1] - y, 0, y - deck[1] - deck[3])) : 1e9);
   const kind = (x, y) => shape && !inside(x, y) ? 'forest' : pathDistance(x, y) < 7 ? 'path' : !inside(x, y) ? 'forest' : onIce(x, y) ? 'ice' : floor;
 
   // Painting helpers shared by every area.
@@ -420,7 +432,7 @@ const World = (() => {
     d.set(false);
   }
 
-  const TABLE = [206, 400];
+  const TABLE = [206, 400], STILE = [966, 292];
   function furnishStation(kit) {
     const { cg, objects, block, still, signpost } = kit, [left, top, long] = AREAS.station.deck, end = left + long;
     // the platform: big slabs, a white line on each side to stand behind and a stone front
@@ -463,7 +475,9 @@ const World = (() => {
   const areas = Object.fromEntries(Object.entries(AREAS).map(([id, def]) => [id, makeArea(id, def)]));
   // World is whichever area you are in, plus the ways between them.
   return Object.assign(Object.create(null, Object.fromEntries(['id', 'eyes', 'roofed', 'indoors', 'WIDTH', 'HEIGHT', 'start', 'exits', 'houses', 'kind', 'onIce', 'free', 'clear', 'route', 'objects', 'props', 'lights', 'ground'].map(k => [k, { get: () => current[k] }]))), {
-    TREE_AT, LAMPS, GEMS, TABLE, HOME: AREAS.hollow.start, PRINTS, drifts, has: id => id in areas, arrival: (id, from) => areas[id].exits[from]?.arrive || areas[id].start,
+    // Standing in snow that nobody has dug out yet.
+    drifted: (x, y) => current.id === 'hollow' && REGIONS.some(r => r.exit && current.exits[r.id] && !drifts[r.id].cleared && Math.hypot(x - current.exits[r.id].at[0], y - current.exits[r.id].at[1]) < 26),       // deep snow, out to where the drift was kicked about
+    TREE_AT, LAMPS, GEMS, TABLE, STILE, HOME: AREAS.hollow.start, PRINTS, drifts, has: id => id in areas, arrival: (id, from) => areas[id].exits[from]?.arrive || areas[id].start,
     enter(id) { current = areas[id]; current.build(); },
   });
 })();

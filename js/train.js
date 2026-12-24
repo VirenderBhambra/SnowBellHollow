@@ -230,6 +230,12 @@ Object.assign(PROPS, {
     px(p, x - 1, b - 44, 4, 44, WOOD.line); px(p, x, b - 43, 2, 43, WOOD.light); px(p, x - 2, b - 46, 6, 2, SNOW.hi);
     [['WOODS', -1, 1], ['CAVES', 1, 2], ['LAKE', -1, 3], ['POLE', 1, 0]].forEach(([s, side, i], n) => { const w = textWidth(s) + 5, y = b - 43 + n * 9, l = side < 0 ? x + 2 - w : x; px(p, l - 1, y - 1, w + 2, 10, WOOD.line); px(p, l, y, w, 8, POSTS[i].c[1]); px(p, l, y, w, 1, POSTS[i].c[2]); text(p, s, l + 3, y + 1, '#fffaf0'); });
   }, { label: 'Read', says: 'Every line in the valley meets here. Then it argues.' }],
+  stile: [16, 40, [-14, 3, 29, 4], (p, x, b) => {          // where the brave cross the lines
+    for (const i of [-14, 12]) { px(p, x + i, b - 34, 3, 34, WOOD.line); px(p, x + i, b - 34, 1, 34, WOOD.light); px(p, x + i - 1, b - 36, 5, 2, SNOW.hi); }
+    for (const [i, h] of [[0, 4], [4, 9]]) { px(p, x - 9 + i, b - h - 3, 19 - i * 2, 4, WOOD.line); px(p, x - 8 + i, b - h - 3, 17 - i * 2, 2, WOOD.light); }
+    px(p, x - 14, b - 35, 29, 11, WOOD.line); for (let i = 0; i < 27; i++) px(p, x - 13 + i, b - 34, 1, 9, (i >> 2) % 2 ? '#d2433f' : '#f7efe2'); px(p, x - 9, b - 34, 19, 9, '#26314f'); text(p, 'HOP', x - 8, b - 33, '#ffd86b');
+    for (const i of [-13, 13]) { disc(p, x + i, b - 39, 3, WOOD.line); disc(p, x + i, b - 39, 2, '#ff5f52'); }
+  }],
   buffer: [14, 20, [-13, 5, 27, 6], (p, x, b) => { for (const i of [-10, 8]) { px(p, x + i, b - 17, 3, 17, WOOD.dark); px(p, x + i + 2, b - 17, 1, 17, WOOD.light); } for (let i = 0; i < 27; i++) px(p, x - 13 + i, b - 15, 1, 6, (i >> 2) % 2 ? '#d2433f' : '#f7efe2'); px(p, x - 13, b - 9, 27, 1, WOOD.line); disc(p, x, b - 12, 3, WOOD.line); disc(p, x, b - 12, 2, '#ff5f52'); snowLine(p, x - 14, b - 17, 28); }],
   timetable: [19, 39, [-17, 4, 35, 5], (p, x, b) => {
     for (const i of [-16, 14]) px(p, x + i, b - 34, 3, 34, '#26314f'); px(p, x - 19, b - 37, 39, 26, '#0f1530'); px(p, x - 18, b - 36, 37, 24, '#1c2748'); px(p, x - 18, b - 36, 37, 6, '#a4303c'); for (let i = 0; i < 5; i++) px(p, x - 13 + i * 6, b - 34, 4, 2, '#ffe49a');

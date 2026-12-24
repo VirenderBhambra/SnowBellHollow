@@ -139,13 +139,24 @@ function describeControls() {
     const credit = { id: 'credit', label: `${CREDIT.by}. Open GitHub in a new tab`, href: CREDIT.href, nav: true, x: L.wide ? W - wide - 4 : (W - wide) >> 1, y: H - 16, w: wide, h: 14 };
     return [...sign, credit, ...scene.map(c => c.place ? seen(c) : c)];
   }
-  if (!PANELS[screen]) return screen === 'dread' ? Dread.controls() : screen === 'calendar' ? Advent.controls() : Game.controls();
+  if (!PANELS[screen]) return SOLO[screen] ? SOLO[screen].controls() : screen === 'calendar' ? Advent.controls() : Game.controls();
   const { rows = () => [], buttons } = PANELS[screen], list = rows(), lines = linesOf(screen);
   const h = 29 + list.length * 18 + lines.length * 11 + buttons.length * 21, x = (W - PANEL_W) >> 1, y = (H - h) >> 1, first = y + 24 + lines.length * 11;
   L.panel = { x, y, w: PANEL_W, h };
   return [...list.map((r, i) => ({ ...r, row: true, x: x + 8, y: first + i * 18, w: PANEL_W - 16, h: 16 })),
     ...buttons.map((c, i) => ({ ...c, board: true, x: x + 34, y: first + 5 + list.length * 18 + i * 21, w: PANEL_W - 68, h: 16 }))];
 }
+// The games in the first person draw the whole screen themselves. Each has a screen of its own name, and panels name + ask, pause, over.
+const SOLO = { dread: Dread, dash: Dash, express: Express }, solo = () => Object.values(SOLO).find(x => x.on);
+function leaveRail(id) {                                   // back to the platform, or to the calendar door it was opened from
+  SOLO[id].leave(); if (Game.active) return open('village');
+  const extra = Advent.played(id); if (extra) Game.bank(extra); Advent.arrive(extra); open('calendar', id);
+}
+const railPanels = (id, title, lines, levels, over) => ({
+  [id + 'ask']: { title, lines, get buttons() { return [...levels.map((l, i) => ({ id: 'level' + i, label: l.name, click: () => { Sound.play('select'); SOLO[id].start(i); } })), { id: 'back', label: 'Not now', click: closePanel }]; } },
+  [id + 'pause']: { title: over, buttons: [{ id: 'resume', label: 'Keep going', click: closePanel }, { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } }, { id: 'leave', label: 'Give up', click: () => { Sound.play('select'); leaveRail(id); } }] },
+  [id + 'over']: { get title() { return SOLO[id].result.title; }, lines: () => SOLO[id].result.lines, buttons: [{ id: 'again', label: 'Again!', click: () => { Sound.play('select'); SOLO[id].start(); } }, { id: 'home', label: 'Done', click: closePanel }] },
+});
 const goHomeAwake = () => { Dread.leave(); Advent.played('dread'); Advent.arrive(); open('calendar', 'dread'); };
 const back = { id: 'back', label: 'Back', click: closePanel };
 const linesOf = name => { const { lines = [] } = PANELS[name]; return typeof lines === 'function' ? lines() : lines; };
@@ -173,6 +184,8 @@ const PANELS = {
     { id: 'brave', label: "I'm not scared", click: () => { Sound.play('select'); Dread.start(); } }, { id: 'back', label: 'I am scared', click: closePanel }] },
   dreadpause: { title: 'Holding your breath', buttons: [{ id: 'resume', label: 'Keep going', click: closePanel }, { id: 'settings', label: 'Settings', click: () => { Sound.play('select'); open('settings'); } }, { id: 'leave', label: 'Give up', click: () => { Sound.play('select'); goHomeAwake(); } }] },
   dreadover: { get title() { return Dread.result.title; }, lines: () => Dread.result.lines, buttons: [{ id: 'again', label: 'Again!', click: () => { Sound.play('select'); Dread.start(); } }, { id: 'home', label: 'Go home', click: closePanel }] },
+  ...railPanels('dash', 'Mind the Trains', ['Hop over every line to the', 'far platform. Trains do not', 'stop. Santa does.'], Dash.LEVELS, 'Standing very still'),
+  ...railPanels('express', 'The Pole Express', ['In every wagon sits one', 'snowman dressed as a person.', 'Find it. Melt it. Stop', 'the train.'], Express.LEVELS, 'Between two stations'),
   nightover: { get title() { return Night.result.title; }, lines: () => Night.result.lines, get buttons() {
     return [{ id: 'again', label: Night.result.won ? 'Next night' : 'Try again', click: () => { Sound.play('select'); Game.midnight(Night.result.won ? Night.n + 1 : 1); } }, { id: 'home', label: 'Go home', click: closePanel }];
   } },
@@ -186,7 +199,8 @@ function closePanel() {
   else if (from === 'dreadpause') open('dread');
   else if (from === 'dreadover') goHomeAwake();
   else if (from === 'dreadask') open('calendar', 'dread');
-  else if (from === 'settings' && Dread.on) open('dreadpause', 'settings');
+  else if (from === 'settings' && solo()) open(solo() === Dread ? 'dreadpause' : solo().screen + 'pause', 'settings');
+  else if (/^(dash|express)/.test(from)) { const [, id, kind] = from.match(/^(dash|express)(.+)/); if (kind === 'pause') open(id); else if (kind === 'over') leaveRail(id); else if (Game.active) open('village'); else open('calendar', id); }
   else if (['menu', 'shop', 'midnight'].includes(from)) open('village');
   else open(from === 'settings' && Game.active ? 'menu' : 'title', from === 'settings' ? 'settings' : 'new');
 }
@@ -228,7 +242,7 @@ canvas.addEventListener('mousedown', e => e.preventDefault());   // a click besi
 addEventListener('pointerdown', () => Sound.start());
 addEventListener('keydown', e => {
   Sound.start();
-  if (Dread.on && Dread.key(e)) return;
+  if (solo()?.key(e)) return;
   if (screen === 'calendar' && Advent.key(e)) return;
   if (Game.key(e)) return;
   if (e.key === 'Escape' && PANELS[screen]) return closePanel();
@@ -332,17 +346,21 @@ function drawSparks() {                                   // foot: the ground li
 
 let last = performance.now(), calmed = false;
 // If frames keep coming late, draw fewer real pixels instead of stuttering. Never below 2, where the finer art still shows.
+// The least time between two pictures. A machine that cannot keep up 60 a second is asked for a steady 30 instead, and so are the
+// 3D games: same look, half the work, and a laptop that stays cool.
+let rest = 13;
 const pacing = { late: 0, seen: 0 };
 function easeOff(gap) {
   if (gap <= 0 || gap > 150 || document.hidden) { pacing.late = pacing.seen = 0; return; }        // a hidden or just opened page says nothing about speed
-  pacing.seen++; if (gap > 24) pacing.late++;
+  pacing.seen++; if (gap > (rest > 20 ? 45 : 24)) pacing.late++;
   if (pacing.seen < 150) return;
   const slow = pacing.late > 75; pacing.late = pacing.seen = 0;
-  if (slow && Q > 2) { sharpest = Q - 1; layout(); }
+  if (!slow) return; if (rest < 20) rest = 30; else if (Q > 2) { sharpest = Q - 1; layout(); }
 }
 function frame(ms) {
+  if (last && ms - last < (solo() ? 30 : rest) && ms >= last) { requestAnimationFrame(frame); return; }
   const dt = Math.max(0, Math.min(.1, (ms - last) / 1000));   // the first frame can be stamped before the page's own clock
-  if (last) easeOff(ms - last);
+  if (last && !solo()) easeOff(ms - last);
   last = ms; now += dt;
   if (!settings.calm) sceneTime += dt;
   if (settings.calm) Life.lightsAt(44).forEach((on, i) => { if (!calmed) lit[i].on = on; });
@@ -351,7 +369,7 @@ function frame(ms) {
   for (const c of controls) if (c.pressed) { const v = String(c.pressed()); if (c.el.getAttribute('aria-pressed') !== v) c.el.setAttribute('aria-pressed', v); }
 
   frameTime = dt;
-  if (Dread.on) Dread.frame(dt); else if (Game.active) Game.frame(dt, sceneTime); else drawTitleScene(dt);
+  if (solo()) solo().frame(dt); else if (Game.active) Game.frame(dt, sceneTime); else drawTitleScene(dt);
   if (PANELS[screen]) drawPanel();
   requestAnimationFrame(frame);
 }

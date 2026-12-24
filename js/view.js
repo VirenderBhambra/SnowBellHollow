@@ -145,7 +145,7 @@ const View = (() => {
     }
     return solids.get(c);
   }
-  function thick(c, left, top, y, deep, open) { const dark = sideOf(c, open); for (let z = deep; z > 0; z--) board(dark, left, top, y, { z }); }
+  function thick(c, left, top, y, deep, open, step = 1) { const dark = sideOf(c, open); for (let z = deep; z > 0; z -= step) board(dark, left, top, y, { z }); }
   function triangleOf(c, from, to) {                     // stretch a triangle of a picture over a triangle of the screen
     const [[u0, v0], [u1, v1], [u2, v2]] = from, [[x0, y0], [x1, y1], [x2, y2]] = to, d = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
     const a = ((x1 - x0) * (v2 - v0) - (x2 - x0) * (v1 - v0)) / d, b = ((y1 - y0) * (v2 - v0) - (y2 - y0) * (v1 - v0)) / d, e = ((x2 - x0) * (u1 - u0) - (x1 - x0) * (u2 - u0)) / d, f = ((y2 - y0) * (u1 - u0) - (y1 - y0) * (u2 - u0)) / d;
@@ -215,7 +215,7 @@ const View = (() => {
     if (o.gone?.()) return;
     if (o.art) settle(o.art);
     if (o.house) return house(o, levels, time);
-    if (o.deep && o.art && !(o.train && g.globalAlpha < 1)) thick(o.art, o.artX ?? o.x, o.artTop ?? o.top, o.y, o.deep, o.open);
+    if (o.deep && o.art && !(o.train && g.globalAlpha < 1)) thick(o.art, o.artX ?? o.x, o.artTop ?? o.top, o.y, o.deep, o.open, o.train ? 2 : 1);        // a train is large, and every layer repaints it
     if (o.still) board(o.art, o.x, o.top, o.y); else live(o, [o.x, o.top, o.w, o.h], o.y, () => o.draw(levels, time), undefined, FLICKER);
   }
   function sees(o) {                                     // is any of it on the screen?

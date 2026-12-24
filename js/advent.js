@@ -1,5 +1,5 @@
 'use strict';
-// The advent calendar: twelve little doors, and behind each one a different kind of game that starts at once.
+// The advent calendar: fourteen little doors, and behind each one a different kind of game that starts at once.
 // Doors are played on a copy of your village (Game.visit); the bells you win come home with you.
 const Advent = (() => {
   const KEY = 'snowbell-calendar', PW = 116, PH = 124;     // the pictures are painted twice as fine as the screen
@@ -11,6 +11,7 @@ const Advent = (() => {
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* not kept this time */ } };
 
   const show = (id, begin, focus) => () => Game.visit(id, () => { begin(); open(id, focus); });
+  const ASKS = ['dread', 'dash', 'express'];                // these ask something first, so nothing zooms
   const DOORS = [
     { id: 'dread', name: 'Santa?!', says: 'Horror. He sees you when you are awake', go: () => open('dreadask') },
     { id: 'sled', name: 'Sled Run', says: 'A race down the mountain', go: show('sled', () => Sled.start()) },
@@ -23,7 +24,9 @@ const Advent = (() => {
     { id: 'mail', name: 'Mail Train', says: 'Pull levers to sort the wagons', go: show('mail', () => Mail.start(), 'near') },
     { id: 'trim', name: 'Big Tree', says: 'Decorate the Christmas tree', go: show('trim', () => Trim.start(false)) },
     { id: 'wardrobe', name: 'Dress Up', says: 'Try on hats and coats', go: show('wardrobe', () => Wardrobe.start()) },
-    { id: 'any', name: '? ? ?', says: 'A surprise', go: () => { const all = DOORS.filter(d => !['any', 'dread'].includes(d.id)), fresh = all.filter(d => !kept.opened.includes(d.id)), list = fresh.length ? fresh : all; enter(list[Math.floor(Math.random() * list.length)]); } },
+    { id: 'dash', name: 'Tracks', says: 'Hop over the railway in 3D', go: () => open('dashask') },
+    { id: 'express', name: 'Express', says: 'Find the snowmen on the night train, in 3D', go: () => open('expressask') },
+    { id: 'any', name: '? ? ?', says: 'A surprise', go: () => { const all = DOORS.filter(d => !['any', ...ASKS].includes(d.id)), fresh = all.filter(d => !kept.opened.includes(d.id)), list = fresh.length ? fresh : all; enter(list[Math.floor(Math.random() * list.length)]); } },
   ];
   const today = new Date().getDate() % (DOORS.length - 1);   // one door shines each day and pays extra
   const GIFT = 10;
@@ -32,8 +35,8 @@ const Advent = (() => {
 
   /* ---------- where everything goes ---------- */
   function shape() {
-    const cols = W > H ? 6 : 3, rows = DOORS.length / cols, gap = 6, top = 27, w = Math.min(58, Math.floor((W - 22 - gap * (cols - 1)) / cols)), h = Math.min(76, Math.floor((H - top - 30 - gap * (rows - 1)) / rows)), wide = cols * w + (cols - 1) * gap, high = rows * h + (rows - 1) * gap, x = (W - wide) >> 1, y = top + Math.max(0, (H - top - 26 - high) >> 1);
-    return { cols, w, h, x, y, wide, high, at: i => [x + (i % cols) * (w + gap), y + Math.floor(i / cols) * (h + gap)] };
+    const cols = W > H ? 7 : 3, rows = Math.ceil(DOORS.length / cols), spare = DOORS.length % cols, gap = 6, top = 27, w = Math.min(58, Math.floor((W - 22 - gap * (cols - 1)) / cols)), h = Math.min(76, Math.floor((H - top - 30 - gap * (rows - 1)) / rows)), wide = cols * w + (cols - 1) * gap, high = rows * h + (rows - 1) * gap, x = (W - wide) >> 1, y = top + Math.max(0, (H - top - 26 - high) >> 1);
+    return { cols, w, h, x, y, wide, high, at: i => [x + (i % cols) * (w + gap) + (spare && i >= DOORS.length - spare ? (cols - spare) * (w + gap) >> 1 : 0), y + Math.floor(i / cols) * (h + gap)] };
   }
   function doors() {
     if (going) return [{ id: 'wait', label: 'Opening the door', x: 0, y: 0, w: 1, h: 1, click() {} }];
@@ -45,7 +48,7 @@ const Advent = (() => {
   function enter(d) {
     if (going) return;
     Sound.play(d.id === 'dread' ? 'thump' : 'star');
-    if (settings.calm || d.id === 'dread' || d.id === 'any') return d.go();
+    if (settings.calm || d.id === 'any' || ASKS.includes(d.id)) return d.go();
     going = { d, at: now, i: DOORS.indexOf(d) }; buildControls();
   }
   function arrive(won = 0) { from = now; going = null; gift = won;  Sound.play('jingle'); }
@@ -70,6 +73,19 @@ const Advent = (() => {
   const twice = (p, x, y, paint, k = 2) => { p.save(); p.translate(x, y); p.scale(k, k); paint(p); p.restore(); };
   const under = (p, run) => { const was = g; g = p; try { run(); } finally { g = was; } };                                // some art always paints on g
   const PAINT = {
+    dash(p) {                                              // your own boots on a sleeper, and a train that has seen you
+      night(p, 62, '#0d1640', '#2f7a78'); snowy(p, 60, 7); for (const [x, h] of [[12, 34], [100, 40], [84, 26]]) pine(p, x, 72, h, PINE_NEAR, SNOW.hi); triangle(p, 50, 60, PH, 4, 112, '#3a3448');
+      for (let i = 0; i < 8; i++) { const k = (i + 1) / 8, y = 60 + k * k * 64, w = 7 + k * 50; rect(p, 50 + k * 8 - w / 2, y, w, 2 + k * 5, i % 2 ? '#5b3a30' : '#6b4636'); rect(p, 50 + k * 8 - w / 2, y, w, 1, '#a8c0dc'); }
+      for (const e of [-1, 1]) for (let i = 0; i < 64; i++) { const k = Math.sqrt(i / 64); rect(p, 50 + k * 8 + e * (2 + k * 18), 60 + i, 1 + k * 3, 1, '#c9d3e4'); }
+      glow(p, 50, 50, 40, '#ffd98a', .8); rect(p, 35, 30, 30, 34, '#120c1c'); disc(p, 50, 40, 15, '#120c1c'); disc(p, 50, 40, 13, '#2f6350'); disc(p, 50, 40, 9, '#1d3f36'); rect(p, 47, 18, 6, 10, '#120c1c'); rect(p, 36, 56, 28, 6, '#b8323a'); disc(p, 50, 34, 5, '#ffd86b'); disc(p, 50, 34, 3, '#fffbe6'); for (let i = 0; i < 4; i++) disc(p, 52 + i * 5, 14 - i * 4, 5 + i * 2, '#c9d3e4', .5);
+      for (const x of [40, 68]) { rect(p, x - 1, 103, 14, 19, '#120c1c'); rect(p, x, 104, 12, 17, '#7a4a34'); rect(p, x, 104, 12, 4, '#f7efe2'); rect(p, x, 118, 12, 3, '#3a2420'); } flecks(p, 26, 5);
+    },
+    express(p) {                                           // a coach, two passengers, and a third who is made of something else
+      rect(p, 0, 0, PW, PH, '#6b2430'); for (let x = 0; x < PW; x += 12) rect(p, x, 0, 6, 84, '#7a2c38'); rect(p, 16, 14, 84, 48, '#d8a24a'); p.save(); p.beginPath(); p.rect(19, 17, 78, 42); p.clip(); night(p, 60); snowy(p, 48, 3); for (const [x, h] of [[30, 26], [74, 32]]) pine(p, x, 56, h, PINE_NEAR, SNOW.hi); p.restore(); rect(p, 57, 14, 2, 48, '#d8a24a'); glow(p, 58, 6, 50, '#ffb84a', .7); disc(p, 58, 5, 5, '#fff3c4');
+      rect(p, 0, 84, PW, 40, '#4a2a22'); rect(p, 4, 62, 108, 34, '#a8323f'); rect(p, 4, 62, 108, 3, '#d8a24a'); figure(p, 24, 116, LOOKS.posy, { yaw: .3, size: 1.9 }); figure(p, 94, 116, LOOKS.quill, { yaw: -.3, size: 1.9 });
+      glow(p, 58, 80, 34, '#8fd8ff', .5); disc(p, 58, 104, 17, '#1a1426'); disc(p, 58, 104, 16, '#5a6a8c'); disc(p, 58, 78, 13, '#1a1426'); disc(p, 58, 78, 12, '#f4f8ff'); disc(p, 54, 74, 6, '#ffffff', .7); rect(p, 46, 88, 24, 5, '#d2433f'); rect(p, 44, 66, 28, 3, '#1d1a28'); rect(p, 49, 52, 18, 15, '#1d1a28'); rect(p, 49, 61, 18, 3, '#d2433f'); rect(p, 53, 75, 2, 3, '#15121c'); rect(p, 62, 75, 2, 3, '#15121c'); for (let i = 0; i < 10; i++) rect(p, 58 + i, 79 + i * .2, 1, 3 - i * .25, '#f08a2c'); for (const e of [-1, 1]) for (let i = 0; i < 12; i++) rect(p, 58 + e * (15 + i), 100 - i * 1.1, 2, 2, '#5b3a30');
+      p.strokeStyle = '#ffd86b'; p.lineWidth = 1; p.beginPath(); p.arc(58, 78, 20, 0, Math.PI * 2); p.stroke(); for (const [x, y, w, h] of [[34, 78, 8, 1], [74, 78, 8, 1], [58, 54, 1, 6], [58, 96, 1, 6]]) rect(p, x, y, w, h, '#ffd86b');
+    },
     dread(p) {
       const cx = 58; rect(p, 0, 0, PW, PH, '#0b0710'); triangle(p, cx, 52, PH, -20, PW + 20, '#241019');
       for (let i = 0; i < 9; i++) rect(p, 0, 56 + i * i * .85 + i * 2, PW, 1, 'rgba(0,0,0,.35)');

@@ -7,8 +7,10 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 ## Run and check
 - Run: `python3 -m http.server 8123 --bind 127.0.0.1`, or open `index.html` directly (must keep working from `file://`).
 - After every edit: `dev/bump.sh` (new `?v=` in index.html + syntax check of all js).
-- Test: load `dev/test.js` in the page (how is in its header): `T.load({area,x,y,quest,...})`, `T.adv(seconds)`, `T.btn(id)`, `T.tap(x,y)`, `T.puzzles()`, `T.fuzz(n)`, `T.errs`. It keeps the player's save aside; finish with `T.restore()`.
+- Test: load `dev/test.js` in the page (how is in its header): `T.load({area,x,y,quest,...})`, `T.adv(seconds)`, `T.btn(id)`, `T.tap(x,y)`, `T.puzzles()`, `T.fuzz(n)`, `T.dash(level)`, `T.ride(level)` (plays the Express), `T.express(level, where, at)`, `T.tell(tell)`, `T.errs`. It keeps the player's save aside; finish with `T.restore()`.
 - Check visually at 1600x900, 390x844 and 844x390, plus calm mode (`settings.calm`). Keep test scripts under 45 s.
+
+- The owner's PC is weak and restarts when hot: keep 3D cheap (low resolution, 30 fps), tests short, and stop the server after.
 
 ## What the owner wants
 - Mini-games must feel part of the one world: same people, places, bells and look.
@@ -44,8 +46,10 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 | view | the camera: `View.shoot`, `X(x,y)`, `Y(y,height)`, `s(y)` scale, `ground()` screen to world, `plane()` flat picture at any height |
 | map, stage | map screen; village backdrop for mini-games |
 | cocoa, sled, prism, mail, trim, wardrobe | mini-games: cocoa stall, sled run (`Sled.start(true)` is the opening), mirror puzzle, night mail, tree decorating, clothes stall |
-| drop, advent | Gift Drop; `Advent`, the calendar of 12 doors (`Game.visit(id, begin)` plays one thing without the story) |
+| drop, advent | Gift Drop; `Advent`, the calendar of 14 doors (`Game.visit(id, begin)` plays one thing without the story) |
 | skins, manor, lantern, creak, dread | "He Sees You": painted textures, the 3D house and Santa, the WebGL2 renderer, sound placed in space, the rules |
+| glass, cast, walker | shared by the first-person railway games: `Glass` WebGL2 renderer (low resolution, lowers itself), `Cast` 3D people and things, `Walker` keys, mouse, touch and `dot` |
+| dash, express | `Dash` Cross the Lines; `Express` The Pole Express. Both paid through `Game.finishRail` |
 | eve | `Eve`: Christmas by the real date (sleigh, midnight at the church gate, present at the door); `Eve.clock` sets a test date |
 | game | walking, villagers, `QUESTS`, HUD, saving |
 | title | start screen, menus, layout, main loop |
@@ -58,4 +62,4 @@ What exists, story steps, history and roadmap: `docs/PROGRESS.md` (read only whe
 - Finer art: `Solid.paint` pictures and any `settle(canvas)` are drawn at twice the detail by themselves (`sharpen` in art.js). Only settle a picture nobody paints on again. `View.live` and `View.stand` repaint 12 and 24 times a second, so count time with `now`, never per paint.
 - Light: areas push `{x,y,up,r,level(levels),hue}` to `lights`; game.js cuts them out of the night and warms the ground. A prop's `use` can have `light glows flames bulbs`.
 - An area with `indoors: true` gets walls instead of forest, no snow, and the church camera.
-- localStorage: `snowbell-save`, `-settings`, `-surprises`, `-songs`, `-hymns`, `-dread`, `-calendar`.
+- localStorage: `snowbell-save`, `-settings`, `-surprises`, `-songs`, `-hymns`, `-dread`, `-calendar`, `-rails`, `-express`.

@@ -169,6 +169,6 @@ const Lantern = (() => {
   }
   // A slow graphics card gets fewer pixels, a step at a time, until it keeps up.
   let slow = 0, before = 0;
-  function pace() { const t = performance.now(), ms = t - before; before = t; if (ms > 200 || document.hidden) return; slow = Math.max(0, slow + (ms > 21 ? 1 : -.6)); if (slow > 40 && scale > .45) { scale *= .84; slow = 0; } }
+  function pace() { const t = performance.now(), ms = t - before; before = t; if (ms > 200 || document.hidden) return; slow = Math.max(0, slow + (ms > 42 ? 1 : -.6)); if (slow > 40 && scale > .45) { scale *= .84; slow = 0; } }
   return { ready, render, pace, get lost() { return lost; }, get scale() { return scale; }, get gl() { return gl; } };
 })();
